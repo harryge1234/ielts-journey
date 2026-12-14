@@ -1,0 +1,308 @@
+/* ============ IELTS Journey · core ============ */
+(function () {
+  const KEY = 'ielts-journey-v1';
+  const DEFAULT = () => ({
+    settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60 },
+    vocab: {}, customWords: [], grammar: {}, reading: {},
+    listening: { dict: {}, passages: {} },
+    writing: { drafts: {}, basics: {}, history: [] },
+    speaking: { practiced: {}, recordings: 0 },
+    milestones: {}, activity: {}, mistakes: [], todayDone: { date: '', items: {} },
+    created: Date.now()
+  });
+
+  function deepMerge(base, add) {
+    for (const k in add) {
+      if (add[k] && typeof add[k] === 'object' && !Array.isArray(add[k]) && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) deepMerge(base[k], add[k]);
+      else base[k] = add[k];
+    }
+    return base;
+  }
+
+  let state;
+  try { state = deepMerge(DEFAULT(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  catch (e) { state = DEFAULT(); }
+
+  let saveTimer = null;
+  const Store = {
+    get state() { return state; },
+    save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.saveNow(), 200); },
+    saveNow() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); } },
+    reset() { state = DEFAULT(); Store.saveNow(); },
+    export() { return JSON.stringify(state, null, 1); },
+    import(json) { state = deepMerge(DEFAULT(), JSON.parse(json)); Store.saveNow(); }
+  };
+
+  /* ---------- date helpers ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  function today(d = new Date()) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayNum(d = new Date()) { return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); }
+  function act(date = today()) {
+    if (!state.activity[date]) state.activity[date] = { sec: 0, words: 0, reviews: 0, quiz: 0, correct: 0, total: 0 };
+    return state.activity[date];
+  }
+  function log(field, n = 1) { act()[field] = (act()[field] || 0) + n; Store.save(); }
+  function streak() {
+    let s = 0; const d = new Date();
+    const active = k => { const a = state.activity[k]; return a && (a.sec >= 300 || a.words > 0 || a.reviews > 0 || a.quiz > 0); };
+    if (!active(today(d))) d.setDate(d.getDate() - 1);
+    while (active(today(d))) { s++; d.setDate(d.getDate() - 1); }
+    return s;
+  }
+
+  /* ---------- utils ---------- */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const LEVELS = { 1: '基础巩固', 2: '进阶提升', 3: '雅思核心', 4: '高分冲刺' };
+  const levelBadge = l => `<span class="badge l${l}">L${l} ${LEVELS[l] || ''}</span>`;
+  const norm = s => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const fmtTime = sec => { sec = Math.max(0, Math.round(sec)); return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60); };
+  const wordCount = t => (String(t).trim().match(/[A-Za-z0-9'’-]+/g) || []).length;
+
+  function toast(msg, ms = 2000) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms);
+  }
+  function modal(html, onMount) {
+    const m = $('#modal'), b = $('#modalBody');
+    b.innerHTML = html + '<div class="row mt" style="justify-content:flex-end"><button class="btn ghost" data-close>关闭</button></div>';
+    m.classList.add('show');
+    const close = () => m.classList.remove('show');
+    b.querySelectorAll('[data-close]').forEach(x => x.onclick = close);
+    m.onclick = e => { if (e.target === m) close(); };
+    onMount && onMount(b, close);
+    return close;
+  }
+
+  /* ---------- TTS ---------- */
+  const synth = window.speechSynthesis;
+  let voices = [];
+  function loadVoices() { if (synth) voices = synth.getVoices(); }
+  if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+  function pickVoice(accent, speakerIdx = 0) {
+    const lang = accent || state.settings.accent;
+    let list = voices.filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase()));
+    if (!list.length) list = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+    // prefer higher-quality voices
+    const rank = v => (/(natural|neural|premium|enhanced|google|siri|daniel|serena|kate|samantha)/i.test(v.name) ? 0 : 1);
+    list.sort((a, b) => rank(a) - rank(b));
+    return list.length ? list[speakerIdx % list.length] : null;
+  }
+  const TTS = {
+    supported: !!synth,
+    _token: 0,
+    stop() { TTS._token++; synth && synth.cancel(); },
+    speak(text, opts = {}) {
+      if (!synth) { toast('当前浏览器不支持语音朗读，建议使用 Chrome / Edge / Safari'); return Promise.resolve(); }
+      if (!opts.queue) TTS.stop();
+      const token = TTS._token;
+      return new Promise(resolve => {
+        // split long text into sentences to avoid Chrome cut-off bug
+        const parts = String(text).match(/[^.!?;]+[.!?;]*["”']?\s*/g) || [String(text)];
+        let i = 0;
+        const next = () => {
+          if (token !== TTS._token || i >= parts.length) return resolve();
+          const u = new SpeechSynthesisUtterance(parts[i++].trim());
+          const v = pickVoice(opts.accent, opts.voiceIdx || 0);
+          if (v) { u.voice = v; u.lang = v.lang; } else u.lang = state.settings.accent;
+          u.rate = opts.rate || state.settings.rate;
+          u.pitch = opts.pitch || 1;
+          u.onend = next; u.onerror = next;
+          synth.speak(u);
+        };
+        next();
+      });
+    }
+  };
+  // speak a sequence of lines with callback per line
+  async function speakLines(lines, onLine, opts = {}) {
+    TTS.stop(); const token = TTS._token;
+    const speakers = [...new Set(lines.map(l => l.speaker))];
+    for (let i = 0; i < lines.length; i++) {
+      if (token !== TTS._token) return false;
+      onLine && onLine(i);
+      const idx = speakers.indexOf(lines[i].speaker);
+      await TTS.speak(lines[i].text, Object.assign({ queue: true, voiceIdx: idx, pitch: idx % 2 ? 1.1 : 0.95 }, opts));
+      await new Promise(r => setTimeout(r, opts.gap || 350));
+    }
+    onLine && onLine(-1);
+    return token === TTS._token;
+  }
+
+  /* ---------- SRS (simplified SM-2) ---------- */
+  const SRS = {
+    card(id) { return state.vocab[id]; },
+    isNew(id) { return !state.vocab[id]; },
+    rate(id, q) { // q: 0 again, 1 hard, 2 good, 3 easy
+      const now = dayNum();
+      let c = state.vocab[id];
+      const isNew = !c;
+      if (!c) c = state.vocab[id] = { reps: 0, interval: 0, ease: 2.5, due: now, lapses: 0, first: today() };
+      if (q === 0) { c.reps = 0; c.interval = 0; c.lapses++; c.ease = Math.max(1.3, c.ease - 0.2); }
+      else if (q === 1) { c.interval = Math.max(1, Math.round(c.interval * 1.2)); c.ease = Math.max(1.3, c.ease - 0.15); c.reps++; }
+      else if (q === 2) { c.interval = c.reps === 0 ? 1 : c.reps === 1 ? 3 : Math.round(c.interval * c.ease); c.reps++; }
+      else { c.interval = c.reps === 0 ? 4 : Math.round(Math.max(c.interval, 1) * c.ease * 1.3); c.ease += 0.15; c.reps++; }
+      c.due = now + c.interval; c.last = today();
+      if (isNew) log('words'); else log('reviews');
+      Store.save();
+      return c;
+    },
+    dueIds() { const now = dayNum(); return Object.keys(state.vocab).filter(id => state.vocab[id].due <= now && Words.get(id)); },
+    status(id) {
+      const c = state.vocab[id];
+      if (!c) return 'new';
+      if (c.interval >= 21) return 'mastered';
+      return 'learning';
+    },
+    preview(id, q) { // returns interval label
+      const c = state.vocab[id] || { reps: 0, interval: 0, ease: 2.5 };
+      let iv;
+      if (q === 0) return '今天';
+      if (q === 1) iv = Math.max(1, Math.round(c.interval * 1.2));
+      else if (q === 2) iv = c.reps === 0 ? 1 : c.reps === 1 ? 3 : Math.round(c.interval * c.ease);
+      else iv = c.reps === 0 ? 4 : Math.round(Math.max(c.interval, 1) * c.ease * 1.3);
+      return iv >= 30 ? Math.round(iv / 30) + '个月' : iv + '天';
+    }
+  };
+
+  const Words = {
+    all() { return (window.VOCAB || []).concat(state.customWords.map(w => Object.assign({ level: 0, topic: 'custom' }, w))); },
+    _map: null,
+    get(id) {
+      if (!Words._map || Words._map.size !== Words.all().length) Words._map = new Map(Words.all().map(w => [w.id, w]));
+      return Words._map.get(id);
+    },
+    invalidate() { Words._map = null; }
+  };
+
+  /* ---------- mistakes ---------- */
+  function addMistake(m) {
+    const key = m.type + ':' + m.ref + ':' + m.q;
+    state.mistakes = state.mistakes.filter(x => (x.type + ':' + x.ref + ':' + x.q) !== key);
+    state.mistakes.unshift(Object.assign({ date: today(), count: 1 }, m));
+    if (state.mistakes.length > 500) state.mistakes.length = 500;
+    Store.save();
+  }
+
+  /* ---------- Quiz renderer ---------- */
+  // questions: [{type:'mcq'|'tfng'|'fill', q, options, answer, explain}]
+  function renderQuiz(container, questions, opts = {}) {
+    const answers = {};
+    container.innerHTML = questions.map((qq, i) => {
+      const type = qq.type || 'mcq';
+      let body = '';
+      if (type === 'mcq') body = `<div class="opts">${qq.options.map((o, j) => `<button class="opt" data-q="${i}" data-v="${j}">${String.fromCharCode(65 + j)}. ${esc(o.replace(/^[A-H][.)]\s+/, ''))}</button>`).join('')}</div>`;
+      else if (type === 'tfng') {
+        const opts2 = qq.answer === 'YES' || qq.answer === 'NO' ? ['YES', 'NO', 'NOT GIVEN'] : ['TRUE', 'FALSE', 'NOT GIVEN'];
+        body = `<div class="tfng">${opts2.map(o => `<button class="opt" data-q="${i}" data-v="${o}">${o}</button>`).join('')}</div>`;
+      } else body = `<input type="text" class="fill-input" data-q="${i}" placeholder="输入答案" autocomplete="off" spellcheck="false" />`;
+      return `<div class="q" data-qi="${i}"><div class="q-title">${opts.numberOffset ? '' : ''}${i + 1}. ${esc(qq.q)}</div>${body}<div class="res"></div></div>`;
+    }).join('') + `<div class="row mt"><button class="btn lg" data-submit>提交答案</button><span class="muted small" data-progress></span></div><div data-score class="mt"></div>`;
+
+    container.addEventListener('click', e => {
+      const b = e.target.closest('.opt'); if (!b || container.dataset.done) return;
+      const i = b.dataset.q;
+      $$(`.opt[data-q="${i}"]`, container).forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected'); answers[i] = b.dataset.v; upd();
+    });
+    container.addEventListener('input', e => { if (e.target.matches('.fill-input')) { answers[e.target.dataset.q] = e.target.value; upd(); } });
+    function upd() { const n = Object.keys(answers).filter(k => String(answers[k]).trim() !== '').length; $('[data-progress]', container).textContent = `已作答 ${n}/${questions.length}`; }
+    upd();
+
+    $('[data-submit]', container).onclick = () => {
+      const unanswered = questions.length - Object.keys(answers).filter(k => String(answers[k]).trim()).length;
+      if (unanswered > 0 && !confirm(`还有 ${unanswered} 题未作答，确定提交吗？`)) return;
+      container.dataset.done = '1';
+      let correct = 0; const results = [];
+      questions.forEach((qq, i) => {
+        const type = qq.type || 'mcq';
+        const ans = answers[i];
+        let ok = false, correctText = '';
+        if (type === 'mcq') { ok = String(ans) === String(qq.answer); correctText = String.fromCharCode(65 + qq.answer) + '. ' + qq.options[qq.answer];
+          $$(`.opt[data-q="${i}"]`, container).forEach(x => { if (x.dataset.v === String(qq.answer)) x.classList.add('correct'); else if (x.dataset.v === String(ans)) x.classList.add('wrong'); });
+        } else if (type === 'tfng') { ok = ans === qq.answer; correctText = qq.answer;
+          $$(`.opt[data-q="${i}"]`, container).forEach(x => { if (x.dataset.v === qq.answer) x.classList.add('correct'); else if (x.dataset.v === ans) x.classList.add('wrong'); });
+        } else {
+          const acc = (Array.isArray(qq.answer) ? qq.answer : [qq.answer]).map(norm);
+          ok = acc.includes(norm(ans || '')); correctText = (Array.isArray(qq.answer) ? qq.answer : [qq.answer]).join(' / ');
+          const inp = $(`.fill-input[data-q="${i}"]`, container); inp.classList.add(ok ? 'correct' : 'wrong'); inp.disabled = true;
+        }
+        if (ok) correct++;
+        results.push({ ok, ans, correctText });
+        const res = $(`.q[data-qi="${i}"] .res`, container);
+        res.innerHTML = `<div class="explain">${ok ? icon('check-circle') + ' 正确' : icon('x-circle') + ' 正确答案：<b>' + esc(correctText) + '</b>'}${qq.explain ? '<br>' + esc(qq.explain) : ''}</div>`;
+        if (!ok && opts.mistakeType) addMistake({ type: opts.mistakeType, ref: opts.ref || '', refTitle: opts.refTitle || '', q: qq.q, options: qq.options, your: ans == null ? '(未作答)' : (type === 'mcq' ? qq.options[ans] : ans), correct: correctText, explain: qq.explain || '' });
+      });
+      const pct = Math.round(correct / questions.length * 100);
+      $('[data-score]', container).innerHTML = `<div class="score-banner ${pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'bad'}">${icon(pct >= 80 ? 'award' : pct >= 60 ? 'trending-up' : 'bookmark', 18)} 得分 ${correct} / ${questions.length}（${pct}%）${pct >= 80 ? ' · 表现出色！' : pct >= 60 ? ' · 继续加油' : ' · 建议复习后重做'}</div>`;
+      $('[data-submit]', container).disabled = true;
+      const a = act(); a.quiz++; a.correct += correct; a.total += questions.length; Store.save();
+      opts.onSubmit && opts.onSubmit(correct, questions.length, results);
+      $('[data-score]', container).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+  }
+
+  /* ---------- crisp Lucide-style SVG icons ---------- */
+  const ICONS = {
+    'check': '<polyline points="20 6 9 17 4 12"/>',
+    'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    'x-circle': '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+    'award': '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+    'trending-up': '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    'bookmark': '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+    'volume': '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    'play': '<polygon points="6 3 20 12 6 21 6 3"/>',
+    'stop': '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    'slow': '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 9 14"/>',
+    'clock': '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    'hourglass': '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+    'calendar': '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    'flag': '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+    'bulb': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    'target': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    'map': '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+    'flask': '<path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/>',
+    'repeat': '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    'plus': '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    'sparkles': '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+    'star': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    'book': '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+    'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    'cards': '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10"/><path d="M7 13h6"/>',
+    'keyboard': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/>',
+    'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    'edit': '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    'headphones': '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+    'mic': '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+    'message': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    'brain': '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-1.54Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-1.54Z"/>',
+    'waveform': '<path d="M4 14v-4"/><path d="M8 18V6"/><path d="M12 20V4"/><path d="M16 16V8"/><path d="M20 13v-2"/>',
+    'languages': '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+    'layers': '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    'ruler': '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
+    'save': '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+    'bar-chart': '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    'settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    'trash': '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
+  };
+  function icon(name, size = 15) {
+    const body = ICONS[name] || ICONS.sparkles;
+    return `<svg class="ui-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
+  /* ---------- reading band estimate ---------- */
+  function bandFromPct(p) {
+    if (p >= 97) return 9; if (p >= 92) return 8.5; if (p >= 87) return 8; if (p >= 80) return 7.5; if (p >= 75) return 7;
+    if (p >= 67) return 6.5; if (p >= 57) return 6; if (p >= 47) return 5.5; if (p >= 37) return 5; if (p >= 27) return 4.5; return 4;
+  }
+
+  function markDone(mod) { const a = act(); a.mods = a.mods || {}; a.mods[mod] = (a.mods[mod] || 0) + 1; Store.save(); }
+  function doneToday(mod) { const a = state.activity[today()]; return !!(a && a.mods && a.mods[mod]); }
+
+  window.Core = { icon, markDone, doneToday, Store, today, dayNum, act, log, streak, esc, $, $$, shuffle, LEVELS, levelBadge, norm, fmtTime, wordCount, toast, modal, TTS, speakLines, SRS, Words, addMistake, renderQuiz, bandFromPct };
+  window.Views = {};
+})();

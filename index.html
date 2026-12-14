@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IELTS Journey · 从初中到雅思 7.0</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230F172A'/><path d='M28 58V42M42 68V32M58 62V38M72 52V48' stroke='white' stroke-width='8' stroke-linecap='round'/></svg>" />
+</head>
+<body>
+  <div class="app">
+    <!-- Whisper Slim Icon Rail -->
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#/home" title="IELTS Journey">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M5 14v-4"/><path d="M10 18V6"/><path d="M15 16V8"/><path d="M20 13v-2"/>
+          </svg>
+        </div>
+        <span class="brand-label">IELTS Journey</span>
+      </a>
+
+      <nav class="nav">
+        <a href="#/home" data-route="home" data-tip="今日概览">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+          <span class="nav-label">今日概览</span>
+        </a>
+        <a href="#/plan" data-route="plan" data-tip="学习路线">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+          <span class="nav-label">学习路线</span>
+        </a>
+        <a href="#/vocab" data-route="vocab" data-tip="词汇 SRS">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10"/><path d="M7 13h6"/></svg>
+          <span class="nav-label">词汇</span>
+        </a>
+        <a href="#/grammar" data-route="grammar" data-tip="语法课程">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span class="nav-label">语法</span>
+        </a>
+        <a href="#/listening" data-route="listening" data-tip="听力训练">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <span class="nav-label">听力</span>
+        </a>
+        <a href="#/reading" data-route="reading" data-tip="精读阅读">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="nav-label">阅读</span>
+        </a>
+        <a href="#/writing" data-route="writing" data-tip="写作训练">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span class="nav-label">写作</span>
+        </a>
+        <a href="#/speaking" data-route="speaking" data-tip="口语录音">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span class="nav-label">口语</span>
+        </a>
+        <a href="#/notebook" data-route="notebook" data-tip="错题/生词本">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h3"/></svg>
+          <span class="nav-label">错题本</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="#/stats" data-route="stats" data-tip="统计与设置" class="rail-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span class="nav-label">统计与设置</span>
+        </a>
+        <button class="rail-btn" id="themeToggle" data-tip="切换深色/浅色" title="切换深色/浅色">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <span class="nav-label">主题切换</span>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-scrim" id="scrim"></div>
+
+    <div class="main-wrap">
+      <!-- Whisper Floating Pill Topbar -->
+      <header class="topbar">
+        <button class="btn ghost icon" id="menuBtn" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+        <div class="search-wrap">
+          <svg class="search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="globalSearch" class="search-input" placeholder="搜索单词、语法课、阅读文章、口语话题..." autocomplete="off" />
+          <div class="search-drop hidden" id="searchDrop"></div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="seg-pill" id="studySeg">
+            <span class="seg-item active" id="studyTimer"><span class="live-dot"></span>今日 0 分钟</span>
+            <a class="seg-item" href="#/vocab/review" id="dueMini">待复习 0</a>
+          </div>
+          <a class="icon-circle" href="#/notebook" title="错题本 / 生词本" id="notifBell">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </a>
+          <a class="profile-pill" href="#/stats" id="profilePill">
+            <span class="avatar" id="avatarInitial">IJ</span>
+            <span class="profile-meta">
+              <b id="profileName">IELTS Learner</b>
+              <span id="profileStage">Stage 1 · 基础巩固</span>
+            </span>
+          </a>
+        </div>
+      </header>
+
+      <main class="main" id="view"></main>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modal"><div class="modal" id="modalBody"></div></div>
+
+  <script src="js/data/roadmap.js"></script>
+  <script src="js/data/vocab.js"></script>
+  <script src="js/data/grammar.js"></script>
+  <script src="js/data/reading.js"></script>
+  <script src="js/data/listening.js"></script>
+  <script src="js/data/writing.js"></script>
+  <script src="js/data/speaking.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/views/home.js"></script>
+  <script src="js/views/plan.js"></script>
+  <script src="js/views/vocab.js"></script>
+  <script src="js/views/grammar.js"></script>
+  <script src="js/views/listening.js"></script>
+  <script src="js/views/reading.js"></script>
+  <script src="js/views/writing.js"></script>
+  <script src="js/views/speaking.js"></script>
+  <script src="js/views/notebook.js"></script>
+  <script src="js/views/stats.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
