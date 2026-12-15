@@ -1,0 +1,3289 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ChatReader">
+  <meta name="theme-color" content="#212121" id="themeColorMeta">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
+  <title>ChatReader - ChatGPT 风格电子书阅读器</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- JSZip: 用于在浏览器端直接解压解析 EPUB 文件 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  
+  <!-- Marked: 用于解析 Markdown 格式电子书 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+
+  <!-- 开源中文字体：思源宋体、思源黑体、霞鹜文楷 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" />
+
+  <!-- 寒蝉活宋体：使用字体官方收录平台提供的 Web 字体样式；浏览器会缓存 CSS 与实际字体文件 -->
+  <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin>
+  <link rel="stylesheet" href="https://fontsapi.zeoseven.com/875/main/result.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            gpt: {
+              darkBg: '#212121',
+              darkSidebar: '#171717',
+              darkHover: '#2f2f2f',
+              darkBorder: '#383838',
+              lightBg: '#ffffff',
+              lightSidebar: '#f9f9f9',
+              lightHover: '#ececec',
+              lightBorder: '#e5e5e5',
+              accent: '#10a37f'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* iOS 视口高度、安全区域与触控基础适配 */
+    html, body {
+      height: 100vh;
+      height: 100dvh;
+      min-height: -webkit-fill-available;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    button, a, label {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    #scrollModeWrapper, #sidebarListContainer {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom-dock {
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-bottom-sidebar {
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-x {
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* 字体族定义 */
+    .font-sans-sc {
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .font-serif-sc {
+      font-family: 'Noto Serif SC', "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    }
+    .font-hanchansong-sc {
+      /* Web 字体 CSS 中登记的真实 family 名称是 ChillHuoSong_F；前两个名称保留作本地字体兼容 */
+      font-family: "ChillHuoSong_F", "寒蝉活宋体", "HanChanHuosongti", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    }
+    .font-kaiti-sc {
+      font-family: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+    }
+
+    /* 隐藏滚动容器的原生滚动条，仅保留右侧自定义绿色进度指示条 */
+    #scrollModeWrapper {
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE 10+ */
+    }
+    #scrollModeWrapper::-webkit-scrollbar {
+      display: none; /* Chrome, Safari, Edge */
+    }
+
+    /* 阅读器正文排版优化 */
+    .reader-content p {
+      margin-bottom: 1.25em;
+      text-align: justify;
+      word-break: break-word;
+    }
+    .reader-content h1, .reader-content h2, .reader-content h3, .reader-content h4 {
+      font-weight: 600;
+      margin-top: 1.5em;
+      margin-bottom: 0.75em;
+      line-height: 1.4;
+    }
+    .reader-content h1 { font-size: 1.6em; }
+    .reader-content h2 { font-size: 1.35em; }
+    .reader-content h3 { font-size: 1.15em; }
+    .reader-content img {
+      max-width: 100%;
+      max-height: 76vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 0.5rem;
+      margin: 1.25rem auto;
+      display: block;
+    }
+    .reader-content blockquote {
+      border-left: 3px solid #10a37f;
+      padding-left: 1rem;
+      opacity: 0.85;
+      margin: 1.25rem 0;
+    }
+
+    /* TTS 跟读高亮：优先使用 CSS Custom Highlight，不改写正文 DOM */
+    ::highlight(tts-active-word) {
+      background: rgba(16, 163, 127, 0.28);
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: rgba(16, 163, 127, 0.85);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+    .tts-active-sentence {
+      background: rgba(16, 163, 127, 0.12);
+      box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.12);
+      border-radius: 4px;
+      transition: background-color 120ms ease;
+    }
+
+    /* 切页模式 (Paginated) 防止元素跨列断裂 */
+    .paginated-columns p,
+    .paginated-columns img,
+    .paginated-columns .book-cover-card,
+    .paginated-columns blockquote,
+    .paginated-columns h1,
+    .paginated-columns h2,
+    .paginated-columns h3 {
+      break-inside: avoid-column;
+    }
+    .paginated-columns img {
+      max-height: 65vh;
+    }
+    .reader-anchor-target {
+      outline: 2px solid rgba(16, 163, 127, 0.45);
+      outline-offset: 4px;
+      border-radius: 3px;
+      background: rgba(16, 163, 127, 0.08);
+      transition: background 0.25s ease;
+    }
+  </style>
+</head>
+<body class="bg-gpt-lightBg dark:bg-gpt-darkBg text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
+
+  <!-- 隐藏的文件上传 Input -->
+  <input type="file" id="fileInput" accept=".epub,application/epub+zip,.txt,text/plain,.md,text/markdown,.html,.htm,text/html" class="hidden" multiple />
+
+  <!-- 移动端侧边栏半透明遮罩 -->
+  <div id="sidebarBackdrop" onclick="closeSidebarOnMobile()" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-30 hidden md:hidden transition-opacity"></div>
+
+  <!-- ==================== 左侧边栏 (ChatGPT Sidebar) ==================== -->
+  <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-[82vw] max-w-[300px] md:w-[260px] bg-gpt-lightSidebar dark:bg-gpt-darkSidebar flex-shrink-0 flex flex-col border-r border-gpt-lightBorder dark:border-gpt-darkBorder transition-all duration-300 z-40 md:z-30 select-none safe-top -translate-x-full md:translate-x-0">
+    
+    <!-- 顶部新建/导入按钮 -->
+    <div class="p-3 flex items-center justify-between gap-2">
+      <button onclick="document.getElementById('fileInput').click()" class="flex-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-gpt-darkHover hover:bg-gpt-lightHover dark:hover:bg-[#383838] border border-gpt-lightBorder dark:border-gpt-darkBorder shadow-sm transition-all">
+        <svg class="w-4 h-4 text-gpt-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+        <span>打开本地电子书</span>
+      </button>
+      <button onclick="toggleSidebar()" title="收起侧边栏" class="p-2.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-gray-500 dark:text-gray-400 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+      </button>
+    </div>
+
+    <!-- 当前阅读书籍封面信息卡片 -->
+    <div class="px-3 mb-2.5">
+      <div onclick="selectChapter(0)" title="点击查看封面" class="p-2.5 rounded-xl bg-white dark:bg-gpt-darkBg border border-gpt-lightBorder dark:border-gpt-darkBorder flex items-center gap-3 cursor-pointer hover:border-gpt-accent/60 transition-all shadow-sm group">
+        <img id="sidebarBookCover" src="" alt="封面" class="w-11 h-15 object-cover rounded-md shadow border border-black/10 dark:border-white/10 flex-shrink-0 bg-gray-100 dark:bg-gpt-darkHover group-hover:scale-105 transition-transform" />
+        <div class="min-w-0 flex-1">
+          <div id="sidebarBookTitle" class="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">加载中...</div>
+          <div id="sidebarBookAuthor" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">未知作者</div>
+          <div class="mt-1.5 flex items-center gap-1.5">
+            <span id="formatBadge" class="px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent text-[10px] font-mono font-medium">EPUB</span>
+            <span class="text-[10px] text-gray-400 group-hover:text-gpt-accent transition-colors">查看封面 →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 侧边栏 Tab 切换 (目录 / 书架) -->
+    <div class="px-3 mb-2">
+      <div class="grid grid-cols-2 p-1 bg-gray-200/70 dark:bg-gpt-darkBg rounded-lg text-xs font-medium">
+        <button id="tabTocBtn" onclick="switchSidebarTab('toc')" class="py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all">章节目录</button>
+        <button id="tabBooksBtn" onclick="switchSidebarTab('books')" class="py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all">阅读历史</button>
+      </div>
+    </div>
+
+    <!-- 目录搜索框 -->
+    <div id="tocSearchWrap" class="px-3 mb-2">
+      <div class="relative">
+        <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input id="tocSearchInput" type="text" oninput="filterToc(this.value)" placeholder="搜索章节..." class="w-full pl-8 pr-3 py-1.5 text-base sm:text-xs rounded-lg bg-white dark:bg-gpt-darkBg border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent" />
+      </div>
+    </div>
+
+    <!-- 列表滚动区 -->
+    <div class="flex-1 overflow-y-auto px-2 space-y-0.5" id="sidebarListContainer">
+      <!-- 章节列表 -->
+      <div id="tocList" class="space-y-0.5"></div>
+      <!-- 书架列表 -->
+      <div id="booksList" class="space-y-1.5 hidden"></div>
+    </div>
+
+    <!-- 侧边栏底部：阅读与语音设置入口 + 样式开关 -->
+    <div class="p-3 safe-bottom-sidebar border-t border-gpt-lightBorder dark:border-gpt-darkBorder space-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+      <button type="button" onclick="openSettingsPage()" class="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl bg-white dark:bg-gpt-darkBg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover border border-gpt-lightBorder dark:border-gpt-darkBorder text-gray-800 dark:text-gray-100 font-medium transition-colors shadow-sm">
+        <span class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-gpt-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          <span>阅读与语音设置</span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span id="sidebarAzureDot" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+        </span>
+      </button>
+      <div class="hidden sm:flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover cursor-pointer" onclick="toggleChatStyle()">
+        <span class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-gpt-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+          <span>对话气泡外观</span>
+        </span>
+        <span id="chatBubbleStatus" class="px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent font-medium">开启</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== 主阅读视图区域 ==================== -->
+  <main class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden safe-x">
+    
+    <!-- 顶部导航栏 -->
+    <header class="safe-top flex-shrink-0 border-b border-transparent bg-gpt-lightBg/85 dark:bg-gpt-darkBg/85 backdrop-blur-md z-20 select-none">
+      <div class="h-14 flex items-center justify-between px-3 sm:px-4">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <!-- 展开侧边栏按钮 -->
+        <button id="openSidebarBtn" onclick="toggleSidebar()" aria-label="打开目录侧边栏" class="p-2.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-gray-500 dark:text-gray-400 flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+        </button>
+
+        <!-- 书籍名称标题 -->
+        <div onclick="document.getElementById('fileInput').click()" class="group flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover cursor-pointer transition-colors min-w-0 max-w-[60vw] sm:max-w-xl">
+          <img id="headerMiniCover" src="" alt="封面" class="w-5 h-6 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0" />
+          <span id="bookTitleHeader" class="font-semibold text-sm sm:text-base truncate">ChatReader 4o</span>
+          <span id="chapterTitleHeader" class="text-xs text-gray-400 dark:text-gray-500 truncate hidden sm:inline">— 示例图书</span>
+          <svg class="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+        </div>
+      </div>
+
+      <!-- 右上角快捷工具 -->
+      <div class="flex items-center gap-1 flex-shrink-0">
+        <span id="readingProgressBadge" class="text-xs text-gray-400 dark:text-gray-500 mr-2 font-mono hidden sm:inline">1 / 3 章</span>
+        <button onclick="toggleTheme()" id="themeToggleBtn" title="切换浅色/深色模式" class="p-2.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-gray-600 dark:text-gray-300 transition-colors">
+          <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+          <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+        </button>
+      </div>
+      </div>
+    </header>
+
+    <!-- 拖拽文件上传遮罩层 -->
+    <div id="dropOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-6">
+      <div class="border-2 border-dashed border-gpt-accent rounded-3xl p-12 max-w-lg w-full bg-gpt-lightBg dark:bg-gpt-darkBg text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gpt-accent/15 text-gpt-accent flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-2">松开鼠标打开电子书</h3>
+        <p class="text-sm text-gray-500 dark:text-gray-400">支持 .epub, .txt (UTF-8 / GBK), .md, .html</p>
+      </div>
+    </div>
+
+    <!-- 加载中 Loading 提示 -->
+    <div id="loadingOverlay" class="absolute inset-0 bg-gpt-lightBg/80 dark:bg-gpt-darkBg/80 backdrop-blur-sm z-40 hidden flex flex-col items-center justify-center">
+      <div class="w-10 h-10 border-3 border-gpt-accent border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p id="loadingText" class="text-sm text-gray-600 dark:text-gray-300 font-medium">正在解析电子书与封面...</p>
+    </div>
+
+    <!-- ==================== 核心阅读容器 ==================== -->
+    <div id="readerArea" class="flex-1 relative overflow-hidden flex flex-col">
+      
+      <!-- 1. 滚动模式视图 (Scroll Mode) -->
+      <div id="scrollModeWrapper" class="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-40 scroll-smooth" style="padding-bottom: 190px;">
+        <div id="scrollContentBox" class="max-w-3xl mx-auto transition-all duration-200">
+          <!-- 动态渲染正文 -->
+        </div>
+      </div>
+
+      <!-- 进度条作为阅读区域的固定覆盖层，不放在可滚动内容内部，避免随正文滚出可视区域 -->
+      <div id="chapterProgressBar" class="absolute right-3 top-16 bottom-32 w-1.5 bg-black/5 dark:bg-white/5 rounded-full z-20 hidden transition-opacity duration-300 pointer-events-none">
+        <div id="chapterProgressThumb" class="w-full bg-gpt-accent rounded-full absolute top-0 left-0 transition-all duration-75"></div>
+      </div>
+
+      <!-- 2. 切页模式视图 (Paginated Mode) -->
+      <div id="paginatedModeWrapper" class="hidden flex-1 relative overflow-hidden px-4 sm:px-14 pt-3 sm:pt-4 pb-32 flex items-center justify-center select-text" style="padding-bottom: 210px;">
+        <div onclick="turnPage(-1)" title="上一页 (←)" class="absolute left-0 top-0 bottom-28 w-12 sm:w-16 z-10 cursor-pointer group flex items-center justify-start pl-2 sm:pl-3">
+          <div class="p-2 rounded-full bg-black/5 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
+            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+          </div>
+        </div>
+        <div onclick="turnPage(1)" title="下一页 (→)" class="absolute right-0 top-0 bottom-28 w-12 sm:w-16 z-10 cursor-pointer group flex items-center justify-end pr-2 sm:pr-3">
+          <div class="p-2 rounded-full bg-black/5 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
+            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+          </div>
+        </div>
+
+        <div id="pageViewport" class="w-full max-w-4xl h-full overflow-hidden relative">
+          <div id="pageColumnsTrack" class="h-full paginated-columns reader-content transition-transform duration-300 ease-out" style="column-gap: 48px; column-fill: auto;"></div>
+        </div>
+      </div>
+
+      <!-- 切页模式：固定在文章区域底部的横向页码进度条 -->
+      <div id="pageProgressBar" class="absolute left-5 right-5 sm:left-20 sm:right-20 bottom-[8.5rem] h-1.5 rounded-full bg-black/10 dark:bg-white/10 z-20 hidden cursor-pointer" role="slider" aria-label="阅读页码进度" aria-valuemin="1" aria-valuenow="1" aria-valuemax="1" tabindex="0" onclick="seekPageByProgress(event)">
+        <div id="pageProgressThumb" class="absolute top-0 left-0 h-full rounded-full bg-gpt-accent transition-all duration-200" style="width: 8%;"></div>
+      </div>
+
+    </div>
+
+    <!-- ==================== 底部 ChatGPT 胶囊控制栏 (Prompt Dock) ==================== -->
+    <div id="readerPromptDock" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gpt-lightBg via-gpt-lightBg/95 to-transparent dark:from-gpt-darkBg dark:via-gpt-darkBg/95 pt-3 sm:pt-4 safe-bottom-dock px-3 sm:px-4 z-20 pointer-events-none">
+      <div class="max-w-3xl mx-auto pointer-events-auto">
+
+        <!-- 划词朗读悬浮条（选中文本时自动浮现，位于控制栏上方避免与 iOS 系统选词菜单重叠） -->
+        <div id="ttsSelectionBar" class="hidden mb-2 flex justify-center">
+          <div class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-gray-900/95 dark:bg-white/95 text-white dark:text-gray-900 shadow-xl border border-black/10 dark:border-white/20 max-w-full">
+            <button id="ttsSelectionReadBtn" type="button" onmousedown="event.preventDefault()" ontouchstart="captureSelectionForTTS()" onclick="startTTSFromSelection()" class="flex items-center gap-1.5 text-xs font-medium min-w-0 hover:opacity-85 transition-opacity">
+              <svg class="w-3.5 h-3.5 text-gpt-accent flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>
+              <span id="ttsSelectionLabel" class="truncate max-w-[65vw] sm:max-w-[360px]">从选中处开始朗读</span>
+            </button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="dismissSelectionTTSBar()" aria-label="关闭选区朗读提示" class="w-6 h-6 rounded-full hover:bg-white/15 dark:hover:bg-black/10 flex items-center justify-center flex-shrink-0 opacity-70 hover:opacity-100">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        </div>
+        
+        <div class="bg-[#f4f4f4]/95 dark:bg-[#2f2f2f]/95 backdrop-blur-md border border-gray-200/80 dark:border-gpt-darkBorder/80 rounded-2xl sm:rounded-3xl px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg flex flex-col gap-2">
+
+          <!-- 第一行：TTS 朗读核心控制（移动端精简为播放+进度+翻页，设置项已移至左上角菜单的设置页） -->
+          <div id="ttsControlPanel" class="w-full flex items-center gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap">
+            <button id="ttsPlayBtn" type="button" onclick="toggleTTSPlayback()" class="h-9 sm:h-8 px-3 rounded-full bg-gpt-accent text-white hover:opacity-90 transition-opacity flex items-center gap-1.5 text-xs font-medium flex-shrink-0" title="朗读当前章节">
+              <svg id="ttsPlayIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>
+              <span id="ttsPlayLabel">朗读</span>
+            </button>
+            <button id="ttsStopBtn" type="button" onclick="stopTTS()" class="h-9 w-9 sm:h-8 sm:w-8 rounded-full bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder text-gray-500 dark:text-gray-300 hover:text-red-500 transition-colors flex items-center justify-center flex-shrink-0" title="停止朗读" aria-label="停止朗读">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>
+            </button>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1.5 mb-1 text-[10px] text-gray-500 dark:text-gray-400">
+                <span id="ttsStatusText" class="truncate">Azure 语音未配置</span>
+                <span id="ttsProgressText" class="font-mono flex-shrink-0">0%</span>
+              </div>
+              <div class="h-1 rounded-full bg-gray-300/70 dark:bg-white/10 overflow-hidden">
+                <div id="ttsProgressFill" class="h-full w-0 bg-gpt-accent rounded-full transition-all duration-200"></div>
+              </div>
+            </div>
+
+            <!-- 移动端单行内联翻页控件 -->
+            <div class="flex sm:hidden items-center gap-1 flex-shrink-0">
+              <button onclick="handlePrevAction()" title="上一页 / 上一章" class="w-8 h-8 rounded-full bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+              </button>
+              <span id="pageIndicatorTextMobile" class="text-[11px] font-mono text-gray-500 dark:text-gray-400 min-w-[36px] text-center">1/1</span>
+              <button onclick="handleNextAction()" title="下一页 / 下一章" class="w-8 h-8 rounded-full bg-black dark:bg-white text-white dark:text-black flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+              </button>
+            </div>
+
+            <!-- 桌面端保留：Azure 快捷按钮 + 语速 + 连续朗读 -->
+            <button id="ttsSettingsBtn" type="button" onclick="openSettingsPage('azure')" class="hidden sm:flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder hover:border-gpt-accent transition-colors items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-200 flex-shrink-0" title="配置 Azure 语音 API、区域与音色">
+              <span id="ttsStatusDot" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="ttsVoiceBadge">Azure · 晓晓</span>
+              <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            </button>
+
+            <label class="hidden sm:flex h-8 px-2 rounded-lg bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400 flex-shrink-0" title="调整朗读速度">
+              <span>语速</span>
+              <input id="ttsRateInput" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-16 accent-[#10a37f]" aria-label="朗读语速" />
+              <span id="ttsRateLabel" class="font-mono w-7 text-right">1.0x</span>
+            </label>
+
+            <label class="hidden sm:flex h-8 px-2 rounded-lg bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400 cursor-pointer flex-shrink-0" title="当前章节结束后自动朗读下一章">
+              <input id="ttsContinuousInput" type="checkbox" onchange="setTTSContinuous(this.checked)" class="accent-[#10a37f]" />
+              <span>连续朗读</span>
+            </label>
+          </div>
+
+          <!-- 第二行：桌面端排版、模式切换与翻页（移动端已移入设置页面） -->
+          <div class="hidden sm:flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="document.getElementById('fileInput').click()" title="打开本地电子书 (.epub/.txt/.md)" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-[#3f3f3f] text-gray-600 dark:text-gray-300 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+              </button>
+
+              <!-- 字体选择器 -->
+              <div class="flex items-center bg-white dark:bg-[#212121] rounded-full p-0.5 border border-gray-200 dark:border-gpt-darkBorder text-xs">
+                <button onclick="setFontFamily('serif')" id="fontBtn-serif" class="px-2.5 py-1 rounded-full font-serif-sc transition-all whitespace-nowrap">思源宋体</button>
+                <button onclick="setFontFamily('hanchansong')" id="fontBtn-hanchansong" class="px-2.5 py-1 rounded-full font-hanchansong-sc transition-all whitespace-nowrap">寒蝉活宋体</button>
+                <button onclick="setFontFamily('kaiti')" id="fontBtn-kaiti" class="px-2.5 py-1 rounded-full font-kaiti-sc transition-all whitespace-nowrap">开源楷体</button>
+                <button onclick="setFontFamily('sans')" id="fontBtn-sans" class="px-2.5 py-1 rounded-full font-sans-sc transition-all whitespace-nowrap">思源黑体</button>
+              </div>
+
+              <div class="flex items-center bg-white dark:bg-[#212121] rounded-full px-1.5 py-0.5 border border-gray-200 dark:border-gpt-darkBorder text-xs">
+                <button onclick="changeFontSize(-2)" title="减小字号" class="px-2 py-0.5 hover:text-gpt-accent font-bold">A-</button>
+                <span id="fontSizeLabel" class="px-1.5 text-[11px] text-gray-400 font-mono">18px</span>
+                <button onclick="changeFontSize(2)" title="增大字号" class="px-2 py-0.5 hover:text-gpt-accent font-bold">A+</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+              <div class="flex items-center bg-white dark:bg-[#212121] rounded-full p-0.5 border border-gray-200 dark:border-gpt-darkBorder text-xs">
+                <button onclick="setReadMode('scroll')" id="modeBtn-scroll" class="px-2.5 py-1 rounded-full transition-all flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path></svg>
+                  <span>滚动</span>
+                </button>
+                <button onclick="setReadMode('paginated')" id="modeBtn-paginated" class="px-2.5 py-1 rounded-full transition-all flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                  <span>切页</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button onclick="handlePrevAction()" title="上一页 / 上一章" class="w-8 h-8 rounded-full bg-white dark:bg-[#212121] hover:bg-gray-200 dark:hover:bg-gpt-darkHover border border-gray-200 dark:border-gpt-darkBorder flex items-center justify-center transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <span id="pageIndicatorText" class="text-xs font-mono px-1.5 text-gray-500 dark:text-gray-400 min-w-[48px] text-center">1 / 1</span>
+                <button onclick="handleNextAction()" title="下一页 / 下一章" class="w-8 h-8 rounded-full bg-black dark:bg-white text-white dark:text-black hover:opacity-85 flex items-center justify-center transition-opacity">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== 阅读与语音设置页面（移动端全屏 / 桌面端居中弹窗） ==================== -->
+  <div id="settingsPage" class="fixed inset-0 bg-gpt-lightBg dark:bg-gpt-darkBg sm:bg-black/60 sm:dark:bg-black/60 sm:backdrop-blur-sm z-50 hidden flex flex-col sm:items-center sm:justify-center sm:p-4" onclick="if(event.target===this) closeSettingsPage()">
+    <div class="w-full h-full sm:h-auto sm:max-w-lg sm:max-h-[88dvh] flex flex-col bg-gpt-lightSidebar dark:bg-[#1e1e1e] sm:rounded-2xl sm:border border-gpt-lightBorder dark:border-gpt-darkBorder sm:shadow-2xl overflow-hidden">
+
+      <!-- 设置页顶部栏 -->
+      <div class="safe-top bg-gpt-lightBg/95 dark:bg-[#242424]/95 backdrop-blur-md border-b border-gpt-lightBorder dark:border-gpt-darkBorder flex-shrink-0">
+        <div class="h-14 px-3 sm:px-5 flex items-center justify-between">
+          <button type="button" onclick="closeSettingsPage()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-sm font-medium text-gpt-accent">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            <span>返回阅读</span>
+          </button>
+          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">阅读与语音设置</h3>
+          <button type="button" onclick="saveAzureTTSConfig(true)" class="px-3 py-1.5 rounded-lg bg-gpt-accent text-white text-xs font-medium hover:opacity-90">完成</button>
+        </div>
+      </div>
+
+      <!-- 设置页滚动内容 -->
+      <div id="settingsScrollBody" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 safe-bottom-dock">
+
+        <!-- 分组 1：阅读排版 -->
+        <section class="space-y-2">
+          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">阅读排版</h4>
+          <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder divide-y divide-gpt-lightBorder dark:divide-gpt-darkBorder overflow-hidden">
+
+            <!-- 字体 -->
+            <div class="p-3.5 space-y-2.5">
+              <div class="text-xs font-medium text-gray-700 dark:text-gray-200">正文字体</div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <button type="button" onclick="setFontFamily('serif')" id="settingsFontBtn-serif" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-serif-sc transition-all">思源宋体</button>
+                <button type="button" onclick="setFontFamily('hanchansong')" id="settingsFontBtn-hanchansong" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-hanchansong-sc transition-all">寒蝉活宋体</button>
+                <button type="button" onclick="setFontFamily('kaiti')" id="settingsFontBtn-kaiti" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-kaiti-sc transition-all">开源楷体</button>
+                <button type="button" onclick="setFontFamily('sans')" id="settingsFontBtn-sans" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-sans-sc transition-all">思源黑体</button>
+              </div>
+            </div>
+
+            <!-- 字号 -->
+            <div class="px-3.5 py-3 flex items-center justify-between gap-3">
+              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">字体大小</span>
+              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-xs">
+                <button type="button" onclick="changeFontSize(-2)" class="px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A-</button>
+                <span id="settingsFontSizeLabel" class="px-2.5 text-xs font-mono text-gray-600 dark:text-gray-300">18px</span>
+                <button type="button" onclick="changeFontSize(2)" class="px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A+</button>
+              </div>
+            </div>
+
+            <!-- 阅读模式 -->
+            <div class="px-3.5 py-3 flex items-center justify-between gap-3">
+              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">翻页模式</span>
+              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-xs">
+                <button type="button" onclick="setReadMode('scroll')" id="settingsModeBtn-scroll" class="px-3.5 py-1.5 rounded-full transition-all">滚动</button>
+                <button type="button" onclick="setReadMode('paginated')" id="settingsModeBtn-paginated" class="px-3.5 py-1.5 rounded-full transition-all">切页</button>
+              </div>
+            </div>
+
+            <!-- 主题外观 -->
+            <div class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer" onclick="toggleTheme()">
+              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">深色 / 浅色模式</span>
+              <span id="settingsThemeStatus" class="px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium">深色</span>
+            </div>
+
+            <!-- 对话气泡外观 -->
+            <div class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer" onclick="toggleChatStyle()">
+              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">对话气泡外观（滚动模式）</span>
+              <span id="settingsChatBubbleStatus" class="px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium">开启</span>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- 分组 2：朗读偏好 -->
+        <section class="space-y-2">
+          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">朗读偏好</h4>
+          <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder divide-y divide-gpt-lightBorder dark:divide-gpt-darkBorder overflow-hidden">
+
+            <div class="p-3.5 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-gray-700 dark:text-gray-200">朗读语速</span>
+                <span id="ttsRateLabelSettings" class="font-mono text-gpt-accent font-medium">1.0x</span>
+              </div>
+              <input id="ttsRateInputSettings" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-full accent-[#10a37f]" aria-label="朗读语速" />
+              <div class="flex justify-between text-[10px] text-gray-400 font-mono">
+                <span>0.7x 慢速</span>
+                <span>1.0x 正常</span>
+                <span>1.5x 快速</span>
+              </div>
+            </div>
+
+            <label class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-medium text-gray-700 dark:text-gray-200">自动连续朗读下一章</div>
+                <div class="text-[11px] text-gray-400 mt-0.5">当前章节朗读结束后自动翻到下一章继续</div>
+              </div>
+              <input id="ttsContinuousInputSettings" type="checkbox" onchange="setTTSContinuous(this.checked)" class="w-4 h-4 accent-[#10a37f]" />
+            </label>
+
+          </div>
+        </section>
+
+        <!-- 分组 3：Azure 语音 API 配置 -->
+        <section id="azureSettingsSection" class="space-y-2">
+          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Azure 语音 API (TTS)</h4>
+          <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder p-4 space-y-3.5 text-xs">
+
+            <div>
+              <label for="azureKeyInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Speech Key (订阅密钥)</label>
+              <input id="azureKeyInput" type="password" autocomplete="off" placeholder="输入 Azure 语音服务 Key 1 或 Key 2" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
+            </div>
+
+            <div>
+              <label for="azureRegionInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Region (服务区域)</label>
+              <input id="azureRegionInput" list="azureRegionPresets" placeholder="例如 eastasia / eastus / southeastasia" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
+              <datalist id="azureRegionPresets">
+                <option value="eastasia">eastasia (东亚 · 香港)</option>
+                <option value="southeastasia">southeastasia (东南亚 · 新加坡)</option>
+                <option value="japaneast">japaneast (日本东部)</option>
+                <option value="eastus">eastus (美国东部)</option>
+                <option value="eastus2">eastus2 (美国东部 2)</option>
+                <option value="westus2">westus2 (美国西部 2)</option>
+                <option value="westeurope">westeurope (西欧)</option>
+              </datalist>
+              <p class="text-[10px] text-gray-400 mt-1">密钥仅保存在当前浏览器 localStorage 中，由浏览器直接请求 Azure 官方接口。</p>
+            </div>
+
+            <div>
+              <label for="azureVoiceSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">朗读音色 (Neural Voice)</label>
+              <select id="azureVoiceSelect" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
+                <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声 (zh-CN-XiaoxiaoNeural)</option>
+                <option value="zh-CN-YunxiNeural">云希 · 阳光清澈男声 (zh-CN-YunxiNeural)</option>
+                <option value="zh-CN-YunjianNeural">云健 · 沉稳小说男声 (zh-CN-YunjianNeural)</option>
+                <option value="zh-CN-XiaoyiNeural">晓伊 · 灵动女声 (zh-CN-XiaoyiNeural)</option>
+                <option value="zh-CN-YunyangNeural">云扬 · 专业播音男声 (zh-CN-YunyangNeural)</option>
+                <option value="zh-CN-XiaochenNeural">晓辰 · 知性女声 (zh-CN-XiaochenNeural)</option>
+                <option value="zh-CN-XiaohanNeural">晓涵 · 温柔女声 (zh-CN-XiaohanNeural)</option>
+                <option value="zh-CN-XiaomengNeural">晓梦 · 甜美女声 (zh-CN-XiaomengNeural)</option>
+                <option value="zh-CN-XiaoxiaoMultilingualNeural">晓晓 · 多语言女声 (zh-CN-XiaoxiaoMultilingualNeural)</option>
+                <option value="en-US-AvaMultilingualNeural">Ava · 英文/多语言女声 (en-US-AvaMultilingualNeural)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="azureStyleSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">情感风格 (可选，部分音色支持)</label>
+              <select id="azureStyleSelect" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
+                <option value="">默认风格 (通用推荐)</option>
+                <option value="narration-relaxed">舒缓叙事 (narration-relaxed)</option>
+                <option value="calm">平静温和 (calm)</option>
+                <option value="gentle">温柔细腻 (gentle)</option>
+                <option value="affectionate">亲切温暖 (affectionate)</option>
+                <option value="cheerful">轻快愉悦 (cheerful)</option>
+              </select>
+            </div>
+
+            <div id="azureTestResult" class="hidden text-[11px] px-3 py-2 rounded-lg"></div>
+
+            <div class="pt-1 flex items-center gap-2">
+              <button type="button" id="azureTestBtn" onclick="testAzureTTSConfig()" class="flex-1 py-2.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-xs font-medium transition-colors">
+                试听测试
+              </button>
+              <button type="button" onclick="saveAzureTTSConfig(false)" class="flex-1 py-2.5 rounded-xl bg-gpt-accent text-white text-xs font-medium hover:opacity-90 transition-opacity">
+                保存语音配置
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 核心逻辑脚本 ==================== -->
+  <script>
+    const AZURE_VOICE_LABELS = {
+      'zh-CN-XiaoxiaoNeural': '晓晓',
+      'zh-CN-YunxiNeural': '云希',
+      'zh-CN-YunjianNeural': '云健',
+      'zh-CN-XiaoyiNeural': '晓伊',
+      'zh-CN-YunyangNeural': '云扬',
+      'zh-CN-XiaochenNeural': '晓辰',
+      'zh-CN-XiaohanNeural': '晓涵',
+      'zh-CN-XiaomengNeural': '晓梦',
+      'zh-CN-XiaoxiaoMultilingualNeural': '晓晓多语',
+      'en-US-AvaMultilingualNeural': 'Ava'
+    };
+
+    const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+    function isMobileViewport() {
+      return window.innerWidth < 768;
+    }
+
+    function isIOSDevice() {
+      return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    const state = {
+      theme: localStorage.getItem('chatreader_theme') || 'dark',
+      fontFamily: localStorage.getItem('chatreader_font') || 'hanchansong',
+      fontSize: parseInt(localStorage.getItem('chatreader_fontsize') || '18', 10),
+      lineHeight: 1.85,
+      readMode: localStorage.getItem('chatreader_mode') || 'scroll',
+      chatBubbleStyle: localStorage.getItem('chatreader_bubble') !== 'false',
+      sidebarOpen: window.innerWidth >= 768,
+      mobileToolsExpanded: false,
+      sidebarTab: 'toc',
+      tocExpanded: new Set(),
+
+      bookshelf: [],
+      currentBook: null,
+      currentChapterIndex: 0,
+
+      currentPage: 0,
+      totalPages: 1,
+      progressKey: '',
+      pendingScrollTop: 0,
+
+      // Azure Speech TTS 状态（纯前端直连）
+      azureKey: localStorage.getItem('chatreader_azure_tts_key') || '',
+      azureRegion: localStorage.getItem('chatreader_azure_tts_region') || 'eastasia',
+      azureVoice: localStorage.getItem('chatreader_azure_tts_voice') || 'zh-CN-XiaoxiaoNeural',
+      azureStyle: localStorage.getItem('chatreader_azure_tts_style') || '',
+      ttsRate: Math.min(1.5, Math.max(0.7, parseFloat(localStorage.getItem('chatreader_azure_tts_rate') || '1.0') || 1.0)),
+      ttsContinuous: localStorage.getItem('chatreader_tts_continuous') !== 'false',
+      ttsPlaying: false,
+      ttsPaused: false,
+      ttsLoading: false,
+      ttsChapterIndex: 0,
+      ttsChunks: [],
+      ttsChunkIndex: 0,
+      ttsTextLength: 0,
+      ttsToken: 0,
+      ttsAudio: null,
+      ttsAudioUnlocked: false,
+      ttsAudioUrl: null,
+      ttsRequestController: null,
+      ttsWords: [],
+      ttsTextIndex: null,
+      ttsLastHighlightKey: '',
+      ttsCurrentStart: 0,
+      ttsCurrentEnd: 0,
+      ttsLastProgressPercent: -1,
+      ttsAppliedRate: 1.0,
+      selectedTTSOffset: null,
+      selectedTTSChapterIndex: -1,
+      pendingSelectedTTSOffset: null
+    };
+
+    function generateFallbackCover(title, author = 'ChatReader', format = 'BOOK') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 680;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 480, 680);
+      grad.addColorStop(0, '#0f2027');
+      grad.addColorStop(0.5, '#203a43');
+      grad.addColorStop(1, '#2c5364');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 480, 680);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(28, 28, 424, 624);
+      ctx.strokeStyle = 'rgba(16, 163, 127, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(36, 36, 408, 608);
+
+      ctx.fillStyle = '#10a37f';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(`CHATREADER · ${format}`, 60, 82);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 36px "ChillHuoSong_F", "寒蝉活宋体", "Noto Serif SC", serif';
+      const cleanTitle = title.replace(/[《》]/g, '');
+      const maxWidth = 360;
+      let line = '';
+      let y = 180;
+      for (let i = 0; i < cleanTitle.length; i++) {
+        const testLine = line + cleanTitle[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && i > 0) {
+          ctx.fillText(line, 60, y);
+          line = cleanTitle[i];
+          y += 52;
+          if (y > 460) {
+            line += '...';
+            break;
+          }
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, 60, y);
+
+      ctx.fillStyle = '#10a37f';
+      ctx.fillRect(60, y + 36, 64, 4);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.font = '20px "Noto Sans SC", sans-serif';
+      ctx.fillText(author || '佚名', 60, 575);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.font = '13px monospace';
+      ctx.fillText('OPENAI INSPIRED E-BOOK READER', 60, 610);
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function buildCoverChapterHtml(coverUrl, title, author, format) {
+      return `
+        <div class="book-cover-card flex flex-col items-center justify-center py-6 px-4 text-center select-none">
+          <div class="relative group mb-6">
+            <div class="absolute -inset-1 bg-gradient-to-r from-gpt-accent/40 to-teal-600/40 rounded-2xl blur opacity-40 group-hover:opacity-70 transition duration-500"></div>
+            <img src="${coverUrl}" alt="${escapeHtml(title)}" class="relative max-h-[54vh] w-auto rounded-xl shadow-2xl border border-black/10 dark:border-white/15 mx-auto object-contain bg-gray-100 dark:bg-gpt-darkHover" style="margin: 0 auto;" />
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white !mt-2 !mb-2">${escapeHtml(title)}</h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400 !mb-4 !text-center">${escapeHtml(author || '未知作者')}</p>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gpt-accent/10 text-gpt-accent text-xs font-mono">
+            <span>${escapeHtml(format)}</span>
+            <span>·</span>
+            <span>点击下方或按方向键开始阅读</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function createDemoBook() {
+      const title = '《古今隽语与现代排版漫谈》';
+      const author = 'ChatReader 示范读本';
+      const coverUrl = generateFallbackCover(title, author, 'EPUB/DEMO');
+      return {
+        id: 'demo-book-1',
+        title,
+        author,
+        format: 'DEMO',
+        coverUrl,
+        chapters: [
+          {
+            title: '封面 · 图书信息',
+            isCover: true,
+            content: buildCoverChapterHtml(coverUrl, title, author, 'EPUB / 示范读本')
+          },
+          {
+            title: '第一章 · 兰亭集序与东方字体之美',
+            content: `
+              <h2>兰亭集序 · 王羲之</h2>
+              <p>永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭，修禊事也。群贤毕至，少长咸集。此地有崇山峻岭，茂林修竹，又有清流激湍，映带左右，引以为流觞曲水，列坐其次。虽无丝竹管弦之盛，一觞一咏，亦足以畅叙幽情。</p>
+              <p>是日也，天朗气清，惠风和畅。仰观宇宙之大，俯察品类之盛，所以游目骋怀，足以极视听之娱，信可乐也。</p>
+              <p>夫人之相与，俯仰一世。或取诸怀抱，悟言一室之内；或因寄所托，放浪形骸之外。虽趣舍万殊，静躁不同，当其欣于所遇，暂得于己，快然自足，不知老之将至；及其所之既倦，情随事迁，感慨系之矣。向之所欣，俯仰之间，已为陈迹，犹不能不以之兴怀，况修短随化，终期于尽！古人云：“死生亦大矣。”岂不痛哉！</p>
+              <blockquote>提示：您可以点击下方控制栏的「寒蝉活宋体」或其它字体，立刻体验不同开源中文字体在阅读古典文学时的独特韵味；也可以点击左上角书籍卡片随时回到封面页。</blockquote>
+              <p>每览昔人兴感之由，若合一契，未尝不临文嗟悼，不能喻之于怀。固知一死生为虚诞，齐彭殇为妄作。后之视今，亦犹今之视昔，悲夫！故列叙时人，录其所述，虽世殊事异，所以兴怀，其致一也。后之览者，亦将有感于斯文。</p>
+            `
+          },
+          {
+            title: '第二章 · 前赤壁赋（苏轼）',
+            content: `
+              <h2>前赤壁赋 · 苏轼</h2>
+              <p>壬戌之秋，七月既望，苏子与客泛舟游于赤壁之下。清风徐来，水波不兴。举酒属客，诵明月之诗，歌窈窕之章。少焉，月出于东山之上，徘徊于斗牛之间。白露横江，水光接天。纵一苇之所如，凌万顷之茫然。浩浩乎如冯虚御风，而不知其所止；飘飘乎如遗世独立，羽化而登仙。</p>
+              <p>于是饮酒乐甚，扣舷而歌之。歌曰：“桂棹兮兰桨，击空明兮溯流光。渺渺兮予怀，望美人兮天一方。”客有吹洞箫者，倚歌而和之。其声呜呜然，如怨如慕，如泣如诉，余音袅袅，不绝如缕。舞幽壑之潜蛟，泣孤舟之嫠妇。</p>
+              <p>苏子曰：“客亦知夫水与月乎？逝者如斯，而未尝往也；盈虚者如彼，而卒莫消长也。盖将自其变者而观之，则天地曾不能以一瞬；自其不变者而观之，则物与我皆无尽也，而又何羡乎！且夫天地之间，物各有主，苟非吾之所有，虽一毫而莫取。惟江上之清风，与山间之明月，耳得之而为声，目遇之而成色，取之无禁，用之无竭，是造物者之无尽藏也，而吾与子之所共适。”</p>
+              <p>客喜而笑，洗盏更酌。肴核既尽，杯盘狼藉。相与枕藉乎舟中，不知东方之既白。</p>
+            `
+          }
+        ]
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme(state.theme);
+      applySidebarUI();
+      updateFontButtonsUI();
+      updateModeButtonsUI();
+      updateChatBubbleStatusUI();
+      updateFontSizeLabelsUI();
+
+      const demoBook = createDemoBook();
+      state.bookshelf.push(demoBook);
+      loadBook(demoBook);
+      initReaderDockLayout();
+      initTTSControls();
+      initSelectionTTSListener();
+      document.getElementById('readerArea').addEventListener('click', handleReaderInternalLinkClick);
+
+      const fileInput = document.getElementById('fileInput');
+      // iOS“文件”选择器对 .epub/.md 的 accept 过滤容易导致文件变灰，放开过滤并在 JS 中校验后缀
+      if (isIOSDevice()) {
+        fileInput.removeAttribute('accept');
+      }
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleFiles(Array.from(e.target.files));
+          fileInput.value = '';
+          closeSidebarOnMobile();
+        }
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        document.getElementById('dropOverlay').classList.remove('hidden');
+      });
+      document.getElementById('dropOverlay').addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        document.getElementById('dropOverlay').classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        document.getElementById('dropOverlay').classList.add('hidden');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleFiles(Array.from(e.dataTransfer.files));
+        }
+      });
+
+      const scrollWrapper = document.getElementById('scrollModeWrapper');
+      scrollWrapper.addEventListener('scroll', () => {
+        if (state.readMode === 'scroll') {
+          updateScrollProgressBar();
+          scheduleSaveReadingProgress();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'Escape') {
+          closeAzureTTSModal();
+          return;
+        }
+        if (state.readMode === 'paginated') {
+          if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+            e.preventDefault();
+            turnPage(1);
+          } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            turnPage(-1);
+          }
+        }
+      });
+
+      let wheelTimeout = null;
+      const paginatedWrapper = document.getElementById('paginatedModeWrapper');
+      paginatedWrapper.addEventListener('wheel', (e) => {
+        if (state.readMode !== 'paginated') return;
+        e.preventDefault();
+        if (wheelTimeout) return;
+        if (e.deltaY > 15 || e.deltaX > 15) {
+          turnPage(1);
+        } else if (e.deltaY < -15 || e.deltaX < -15) {
+          turnPage(-1);
+        }
+        wheelTimeout = setTimeout(() => { wheelTimeout = null; }, 220);
+      }, { passive: false });
+
+      // iOS / 移动端切页模式左右滑动手势翻页
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchTracking = false;
+      paginatedWrapper.addEventListener('touchstart', (e) => {
+        if (state.readMode !== 'paginated' || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchTracking = true;
+      }, { passive: true });
+      paginatedWrapper.addEventListener('touchend', (e) => {
+        if (!touchTracking || state.readMode !== 'paginated' || !e.changedTouches.length) return;
+        touchTracking = false;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          turnPage(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+
+      window.addEventListener('beforeunload', saveReadingProgress);
+      window.addEventListener('pagehide', saveReadingProgress);
+
+      let lastIsMobile = isMobileViewport();
+      const handleViewportResize = () => {
+        const nowIsMobile = isMobileViewport();
+        if (nowIsMobile !== lastIsMobile) {
+          lastIsMobile = nowIsMobile;
+          state.sidebarOpen = !nowIsMobile;
+          applySidebarUI();
+        }
+        syncReaderDockSpacing();
+        if (state.readMode === 'paginated') {
+          recalculatePagination(true);
+        } else {
+          updateScrollProgressBar();
+        }
+      };
+      window.addEventListener('resize', handleViewportResize);
+      window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 200));
+    });
+
+    /**
+     * 根据底部控制栏的真实高度，为正文和切页视口预留空间。
+     * TTS 控制项在窄屏会自动换行，因此不能依赖固定的 pb-32 / pb-40。
+     */
+    function syncReaderDockSpacing() {
+      const dock = document.getElementById('readerPromptDock');
+      const scrollWrapper = document.getElementById('scrollModeWrapper');
+      const paginatedWrapper = document.getElementById('paginatedModeWrapper');
+      const pageProgressBar = document.getElementById('pageProgressBar');
+      if (!dock || !scrollWrapper || !paginatedWrapper) return;
+
+      const dockHeight = Math.ceil(dock.getBoundingClientRect().height || 150);
+      const scrollReserve = dockHeight + 28;
+      const pageReserve = dockHeight + 52;
+      const progressReserve = dockHeight + 18;
+
+      const scrollPadding = `${scrollReserve}px`;
+      const pagePadding = `${pageReserve}px`;
+      const progressBottom = `${progressReserve}px`;
+      let changed = false;
+
+      if (scrollWrapper.style.paddingBottom !== scrollPadding) {
+        scrollWrapper.style.paddingBottom = scrollPadding;
+        changed = true;
+      }
+      if (paginatedWrapper.style.paddingBottom !== pagePadding) {
+        paginatedWrapper.style.paddingBottom = pagePadding;
+        changed = true;
+      }
+      if (pageProgressBar && pageProgressBar.style.bottom !== progressBottom) {
+        pageProgressBar.style.bottom = progressBottom;
+        changed = true;
+      }
+
+      if (changed && state.readMode === 'paginated' && state.currentBook) {
+        requestAnimationFrame(() => recalculatePagination(true));
+      }
+    }
+
+    function initReaderDockLayout() {
+      const dock = document.getElementById('readerPromptDock');
+      if (!dock) return;
+      syncReaderDockSpacing();
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => syncReaderDockSpacing());
+        observer.observe(dock);
+        window.readerDockResizeObserver = observer;
+      }
+
+      window.addEventListener('resize', syncReaderDockSpacing, { passive: true });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(syncReaderDockSpacing).catch(() => {});
+      }
+      requestAnimationFrame(() => requestAnimationFrame(syncReaderDockSpacing));
+    }
+
+    /**
+     * 更新滚动模式下的右侧阅读进度条 (仅在内容超过3屏时显示，修复定位防溢出)
+     */
+    function updateScrollProgressBar() {
+      const wrapper = document.getElementById('scrollModeWrapper');
+      const barContainer = document.getElementById('chapterProgressBar');
+      const thumb = document.getElementById('chapterProgressThumb');
+      if (!wrapper || !barContainer || !thumb) return;
+      if (state.readMode !== 'scroll') { barContainer.classList.add('hidden'); return; }
+
+      const scrollHeight = wrapper.scrollHeight;
+      const clientHeight = wrapper.clientHeight;
+      const scrollTop = wrapper.scrollTop;
+
+      if (scrollHeight > 3 * clientHeight) {
+        barContainer.classList.remove('hidden');
+        
+        requestAnimationFrame(() => {
+          const containerHeight = barContainer.clientHeight || (wrapper.clientHeight - 100);
+          const scrollableDistance = scrollHeight - clientHeight;
+          const progress = scrollableDistance > 0 ? Math.min(1, Math.max(0, scrollTop / scrollableDistance)) : 0;
+          
+          const thumbHeightRatio = Math.max(0.1, clientHeight / scrollHeight);
+          const thumbHeight = Math.max(32, containerHeight * thumbHeightRatio);
+          const maxTop = Math.max(0, containerHeight - thumbHeight);
+          const thumbTop = progress * maxTop;
+
+          thumb.style.height = `${thumbHeight}px`;
+          thumb.style.top = `${Math.min(maxTop, Math.max(0, thumbTop))}px`;
+        });
+      } else {
+        barContainer.classList.add('hidden');
+      }
+    }
+
+    async function handleFiles(files) {
+      showLoading('正在读取本地电子书文件...');
+      try {
+        for (const file of files) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          let parsedBook = null;
+          if (ext === 'epub') {
+            parsedBook = await parseEpubFile(file);
+          } else if (['txt', 'md', 'html', 'htm'].includes(ext)) {
+            parsedBook = await parseTextOrMarkdownFile(file, ext);
+          } else {
+            alert(`暂不支持的文件格式: .${ext}\n请选择 .epub, .txt, .md 或 .html 文件`);
+            continue;
+          }
+
+          if (parsedBook) {
+            state.bookshelf.unshift(parsedBook);
+            loadBook(parsedBook);
+          }
+        }
+      } catch (err) {
+        console.error('解析电子书出错:', err);
+        alert('解析电子书失败：' + (err.message || '文件可能已损坏或受 DRM 加密保护'));
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function findZipFile(zip, targetPath) {
+      if (!targetPath) return null;
+      let f = zip.file(targetPath);
+      if (f) return f;
+      const lower = targetPath.toLowerCase();
+      for (const [k, v] of Object.entries(zip.files)) {
+        if (!v.dir && k.toLowerCase() === lower) return v;
+      }
+      return null;
+    }
+
+    function getResourceBlob(resourceBlobMap, path) {
+      if (!path) return null;
+      if (resourceBlobMap[path]) return resourceBlobMap[path];
+      const lower = path.toLowerCase();
+      for (const [k, v] of Object.entries(resourceBlobMap)) {
+        if (k.toLowerCase() === lower) return v;
+      }
+      return null;
+    }
+
+    async function parseEpubFile(file) {
+      showLoading(`正在解压并提取封面《${file.name}》...`);
+      const zip = await JSZip.loadAsync(file);
+
+      const containerXmlFile = findZipFile(zip, 'META-INF/container.xml');
+      if (!containerXmlFile) throw new Error('无效的 EPUB 文件：缺少 META-INF/container.xml');
+      const containerXmlText = await containerXmlFile.async('text');
+      const parser = new DOMParser();
+      const containerDoc = parser.parseFromString(containerXmlText, 'application/xml');
+      const rootfileEl = containerDoc.querySelector('rootfile');
+      if (!rootfileEl) throw new Error('无法在 container.xml 中定位 rootfile');
+
+      const opfPath = rootfileEl.getAttribute('full-path');
+      const opfDir = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
+
+      const opfFile = findZipFile(zip, opfPath);
+      if (!opfFile) throw new Error(`找不到 OPF 文件: ${opfPath}`);
+      const opfText = await opfFile.async('text');
+      const opfDoc = parser.parseFromString(opfText, 'application/xml');
+
+      const titleEl = opfDoc.getElementsByTagName('dc:title')[0] || opfDoc.querySelector('title');
+      const creatorEl = opfDoc.getElementsByTagName('dc:creator')[0] || opfDoc.querySelector('creator');
+      const bookTitle = titleEl ? titleEl.textContent.trim() : file.name.replace(/\.epub$/i, '');
+      const bookAuthor = creatorEl ? creatorEl.textContent.trim() : '未知作者';
+
+      const manifestMap = {};
+      const resourceBlobMap = {};
+      const itemEls = Array.from(opfDoc.querySelectorAll('manifest > item, item'));
+
+      for (const item of itemEls) {
+        const id = item.getAttribute('id');
+        const href = item.getAttribute('href');
+        const mediaType = (item.getAttribute('media-type') || '').toLowerCase();
+        const properties = (item.getAttribute('properties') || '').toLowerCase();
+        if (!href) continue;
+
+        const cleanHref = decodeURIComponent(href);
+        const fullPath = resolveRelativePath(opfDir, cleanHref);
+        manifestMap[id] = { id, href: cleanHref, fullPath, mediaType, properties };
+
+        const isImg = mediaType.startsWith('image/') || /\.(jpe?g|png|gif|webp|svg|bmp)$/i.test(cleanHref);
+        if (isImg) {
+          const imgZipObj = findZipFile(zip, fullPath);
+          if (imgZipObj) {
+            const blob = await imgZipObj.async('blob');
+            const mime = mediaType || (cleanHref.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg');
+            const blobUrl = URL.createObjectURL(new Blob([blob], { type: mime }));
+            resourceBlobMap[fullPath] = blobUrl;
+          }
+        }
+      }
+
+      let coverBlobUrl = null;
+
+      const epub3CoverItem = Object.values(manifestMap).find(item =>
+        item.properties.split(/\s+/).includes('cover-image')
+      );
+      if (epub3CoverItem) {
+        coverBlobUrl = getResourceBlob(resourceBlobMap, epub3CoverItem.fullPath);
+      }
+
+      if (!coverBlobUrl) {
+        const metaCoverEl = Array.from(opfDoc.querySelectorAll('meta')).find(
+          m => (m.getAttribute('name') || '').toLowerCase() === 'cover'
+        );
+        if (metaCoverEl) {
+          const coverContent = metaCoverEl.getAttribute('content');
+          if (coverContent) {
+            if (manifestMap[coverContent]) {
+              const target = manifestMap[coverContent];
+              coverBlobUrl = getResourceBlob(resourceBlobMap, target.fullPath);
+              if (!coverBlobUrl && target.mediaType.includes('html')) {
+                coverBlobUrl = await extractImageFromHtmlPage(zip, target.fullPath, resourceBlobMap);
+              }
+            } else {
+              const directPath = resolveRelativePath(opfDir, decodeURIComponent(coverContent));
+              coverBlobUrl = getResourceBlob(resourceBlobMap, directPath);
+            }
+          }
+        }
+      }
+
+      if (!coverBlobUrl) {
+        const guideCoverEl = Array.from(opfDoc.querySelectorAll('guide > reference, reference')).find(
+          r => (r.getAttribute('type') || '').toLowerCase().includes('cover')
+        );
+        if (guideCoverEl && guideCoverEl.getAttribute('href')) {
+          const guideHref = decodeURIComponent(guideCoverEl.getAttribute('href').split('#')[0]);
+          const guideFullPath = resolveRelativePath(opfDir, guideHref);
+          coverBlobUrl = getResourceBlob(resourceBlobMap, guideFullPath);
+          if (!coverBlobUrl) {
+            coverBlobUrl = await extractImageFromHtmlPage(zip, guideFullPath, resourceBlobMap);
+          }
+        }
+      }
+
+      if (!coverBlobUrl) {
+        const candidateImg = Object.values(manifestMap).find(item => {
+          const isImage = getResourceBlob(resourceBlobMap, item.fullPath);
+          if (!isImage) return false;
+          return /cover/i.test(item.id || '') || /cover/i.test(item.href || '');
+        });
+        if (candidateImg) {
+          coverBlobUrl = getResourceBlob(resourceBlobMap, candidateImg.fullPath);
+        }
+      }
+
+      const tocTitleMap = {};
+      const ncxItem = itemEls.find(el => (el.getAttribute('media-type') || '').includes('dtbncx'));
+      if (ncxItem) {
+        const ncxPath = resolveRelativePath(opfDir, decodeURIComponent(ncxItem.getAttribute('href')));
+        const ncxFile = findZipFile(zip, ncxPath);
+        if (ncxFile) {
+          const ncxDir = ncxPath.includes('/') ? ncxPath.substring(0, ncxPath.lastIndexOf('/') + 1) : '';
+          const ncxDoc = parser.parseFromString(await ncxFile.async('text'), 'application/xml');
+          ncxDoc.querySelectorAll('navPoint').forEach(np => {
+            const label = np.querySelector('navLabel > text')?.textContent?.trim();
+            const src = np.querySelector('content')?.getAttribute('src');
+            if (label && src) {
+              const pureSrc = decodeURIComponent(src.split('#')[0]);
+              const fullTarget = resolveRelativePath(ncxDir, pureSrc);
+              if (!tocTitleMap[fullTarget]) tocTitleMap[fullTarget] = label;
+            }
+          });
+        }
+      }
+
+      const navItem = itemEls.find(el => (el.getAttribute('properties') || '').includes('nav'));
+      if (navItem) {
+        const navPath = resolveRelativePath(opfDir, decodeURIComponent(navItem.getAttribute('href')));
+        const navFile = findZipFile(zip, navPath);
+        if (navFile) {
+          const navDir = navPath.includes('/') ? navPath.substring(0, navPath.lastIndexOf('/') + 1) : '';
+          const navDoc = parser.parseFromString(await navFile.async('text'), 'text/html');
+          navDoc.querySelectorAll('nav a').forEach(a => {
+            const label = a.textContent?.trim();
+            const href = a.getAttribute('href');
+            if (label && href) {
+              const pureHref = decodeURIComponent(href.split('#')[0]);
+              const fullTarget = resolveRelativePath(navDir, pureHref);
+              if (!tocTitleMap[fullTarget]) tocTitleMap[fullTarget] = label;
+            }
+          });
+        }
+      }
+
+      const spineItemRefs = Array.from(opfDoc.querySelectorAll('spine > itemref, itemref'));
+      const chapters = [];
+
+      for (let i = 0; i < spineItemRefs.length; i++) {
+        const idref = spineItemRefs[i].getAttribute('idref');
+        const manifestItem = manifestMap[idref];
+        if (!manifestItem) continue;
+
+        const chapterZipFile = findZipFile(zip, manifestItem.fullPath);
+        if (!chapterZipFile) continue;
+
+        const rawHtml = await chapterZipFile.async('text');
+        const htmlDoc = parser.parseFromString(rawHtml, 'text/html');
+        const chapterDir = manifestItem.fullPath.includes('/')
+          ? manifestItem.fullPath.substring(0, manifestItem.fullPath.lastIndexOf('/') + 1)
+          : '';
+
+        htmlDoc.querySelectorAll('img, image').forEach(imgEl => {
+          const srcAttr =
+            imgEl.getAttribute('src') ||
+            imgEl.getAttribute('xlink:href') ||
+            imgEl.getAttribute('href') ||
+            imgEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+
+          if (srcAttr && !srcAttr.startsWith('http') && !srcAttr.startsWith('data:') && !srcAttr.startsWith('blob:')) {
+            const cleanSrc = decodeURIComponent(srcAttr.split('#')[0]);
+            const resolvedImgPath = resolveRelativePath(chapterDir, cleanSrc);
+            const blobUrl = getResourceBlob(resourceBlobMap, resolvedImgPath);
+
+            if (blobUrl) {
+              if (!coverBlobUrl && i <= 1) {
+                coverBlobUrl = blobUrl;
+              }
+
+              if (imgEl.tagName.toLowerCase() === 'image') {
+                const newImg = htmlDoc.createElement('img');
+                newImg.src = blobUrl;
+                newImg.alt = bookTitle;
+                const parentSvg = imgEl.closest('svg');
+                if (parentSvg) {
+                  parentSvg.replaceWith(newImg);
+                } else {
+                  imgEl.replaceWith(newImg);
+                }
+              } else {
+                imgEl.src = blobUrl;
+              }
+            }
+          }
+        });
+
+        htmlDoc.querySelectorAll('script, style, link').forEach(el => el.remove());
+
+        const bodyHtml = htmlDoc.body ? htmlDoc.body.innerHTML.trim() : rawHtml;
+        const plainText = (htmlDoc.body ? htmlDoc.body.textContent : '').trim();
+        const hasReplacedImg = /<img\b/i.test(bodyHtml);
+
+        if (!plainText && !hasReplacedImg) continue;
+
+        let chapTitle = tocTitleMap[manifestItem.fullPath];
+        if (!chapTitle) {
+          const headingEl = htmlDoc.querySelector('h1, h2, h3, title');
+          if (headingEl && headingEl.textContent.trim().length > 0 && headingEl.textContent.trim().length < 60) {
+            chapTitle = headingEl.textContent.trim();
+          } else if (i === 0 && hasReplacedImg && plainText.length < 30) {
+            chapTitle = '封面';
+          } else {
+            chapTitle = `第 ${chapters.length + 1} 节`;
+          }
+        }
+
+        chapters.push({
+          title: chapTitle,
+          content: bodyHtml,
+          sourcePath: manifestItem.fullPath
+        });
+      }
+
+      const spinePaths = new Set(chapters.map(ch => ch.sourcePath).filter(Boolean));
+      const linkedAnnotationPaths = new Set();
+      chapters.forEach(chapter => {
+        const linkDoc = parser.parseFromString(chapter.content || '', 'text/html');
+        linkDoc.querySelectorAll('a[href]').forEach(anchor => {
+          const href = (anchor.getAttribute('href') || '').trim();
+          if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return;
+          const filePart = href.split('#')[0].split('?')[0];
+          if (!filePart) return;
+          let decodedPath = filePart;
+          try { decodedPath = decodeURIComponent(filePart); } catch (_) {}
+          const baseDir = chapter.sourcePath.includes('/')
+            ? chapter.sourcePath.substring(0, chapter.sourcePath.lastIndexOf('/') + 1)
+            : '';
+          const targetPath = decodedPath.startsWith('/')
+            ? resolveRelativePath('', decodedPath.replace(/^\/+/, ''))
+            : resolveRelativePath(baseDir, decodedPath);
+          const targetItem = Object.values(manifestMap).find(item => item.fullPath === targetPath);
+          if (targetItem && (/html|xhtml/.test(targetItem.mediaType) || /\.x?html?$/i.test(targetPath)) && !spinePaths.has(targetPath)) {
+            linkedAnnotationPaths.add(targetPath);
+          }
+        });
+      });
+
+      for (const annotationPath of linkedAnnotationPaths) {
+        const annotationFile = findZipFile(zip, annotationPath);
+        if (!annotationFile) continue;
+        const annotationDoc = parser.parseFromString(await annotationFile.async('text'), 'text/html');
+        const annotationDir = annotationPath.includes('/')
+          ? annotationPath.substring(0, annotationPath.lastIndexOf('/') + 1)
+          : '';
+        annotationDoc.querySelectorAll('img, image').forEach(imgEl => {
+          const srcAttr = imgEl.getAttribute('src') || imgEl.getAttribute('xlink:href') ||
+            imgEl.getAttribute('href') || imgEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+          if (!srcAttr || /^(?:https?:|data:|blob:)/i.test(srcAttr)) return;
+          let cleanSrc = srcAttr.split('#')[0].split('?')[0];
+          try { cleanSrc = decodeURIComponent(cleanSrc); } catch (_) {}
+          const imagePath = cleanSrc.startsWith('/')
+            ? resolveRelativePath('', cleanSrc.replace(/^\/+/, ''))
+            : resolveRelativePath(annotationDir, cleanSrc);
+          const blobUrl = getResourceBlob(resourceBlobMap, imagePath);
+          if (!blobUrl) return;
+          if (imgEl.tagName.toLowerCase() === 'image') {
+            const newImg = annotationDoc.createElement('img');
+            newImg.src = blobUrl;
+            newImg.alt = bookTitle;
+            const parentSvg = imgEl.closest('svg');
+            if (parentSvg) parentSvg.replaceWith(newImg); else imgEl.replaceWith(newImg);
+          } else {
+            imgEl.src = blobUrl;
+          }
+        });
+        annotationDoc.querySelectorAll('script, style, link, nav').forEach(el => el.remove());
+        const annotationHtml = annotationDoc.body ? annotationDoc.body.innerHTML.trim() : '';
+        const annotationText = annotationDoc.body ? annotationDoc.body.textContent.trim() : '';
+        if (!annotationHtml || !annotationText) continue;
+        const heading = annotationDoc.querySelector('h1, h2, h3, title')?.textContent?.trim();
+        const tocLabel = tocTitleMap[annotationPath];
+        const baseTitle = tocLabel || (heading && heading.length < 80 ? heading : '注释');
+        chapters.push({
+          title: /^注释|脚注|附注/.test(baseTitle) ? baseTitle : `注释 · ${baseTitle}`,
+          content: annotationHtml,
+          sourcePath: annotationPath,
+          isAnnotation: true
+        });
+      }
+
+      if (!coverBlobUrl) {
+        coverBlobUrl = generateFallbackCover(bookTitle, bookAuthor, 'EPUB');
+      }
+
+      const firstChapterHasCover =
+        chapters.length > 0 &&
+        (chapters[0].content.includes(coverBlobUrl) ||
+          (/^封面|cover$/i.test(chapters[0].title.trim()) && /<img\b/i.test(chapters[0].content)));
+
+      if (!firstChapterHasCover) {
+        chapters.unshift({
+          title: '封面 · 图书信息',
+          isCover: true,
+          content: buildCoverChapterHtml(coverBlobUrl, bookTitle, bookAuthor, 'EPUB')
+        });
+      } else {
+        chapters[0].isCover = true;
+        if (chapters[0].title === '第 1 节') chapters[0].title = '封面 · 图书信息';
+      }
+
+      if (chapters.length === 0) {
+        throw new Error('未能在 EPUB 中提取到可读章节内容');
+      }
+
+      linkEpubChapterAnchors(chapters);
+
+      return {
+        id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: bookTitle,
+        author: bookAuthor,
+        format: 'EPUB',
+        coverUrl: coverBlobUrl,
+        chapters
+      };
+    }
+
+    async function extractImageFromHtmlPage(zip, htmlFullPath, resourceBlobMap) {
+      const zipObj = findZipFile(zip, htmlFullPath);
+      if (!zipObj) return null;
+      const htmlText = await zipObj.async('text');
+      const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+      const dir = htmlFullPath.includes('/') ? htmlFullPath.substring(0, htmlFullPath.lastIndexOf('/') + 1) : '';
+      const imgEl = doc.querySelector('img, image');
+      if (!imgEl) return null;
+      const srcAttr =
+        imgEl.getAttribute('src') ||
+        imgEl.getAttribute('xlink:href') ||
+        imgEl.getAttribute('href');
+      if (!srcAttr) return null;
+      const resolved = resolveRelativePath(dir, decodeURIComponent(srcAttr.split('#')[0]));
+      return getResourceBlob(resourceBlobMap, resolved);
+    }
+
+    async function parseTextOrMarkdownFile(file, ext) {
+      showLoading(`正在智能分章并生成封面《${file.name}》...`);
+      const buffer = await file.arrayBuffer();
+      
+      let text = '';
+      try {
+        const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+        text = utf8Decoder.decode(buffer);
+      } catch (e) {
+        const gbkDecoder = new TextDecoder('gb18030');
+        text = gbkDecoder.decode(buffer);
+      }
+
+      const bookTitle = file.name.replace(/\.[^/.]+$/, '');
+      const formatLabel = ext.toUpperCase();
+      const authorLabel = `本地 ${formatLabel} 读本`;
+      const coverUrl = generateFallbackCover(bookTitle, authorLabel, formatLabel);
+
+      let chapters = [];
+
+      if (ext === 'md') {
+        const htmlContent = marked.parse(text);
+        chapters = splitHtmlByHeadings(htmlContent, bookTitle);
+      } else if (ext === 'html' || ext === 'htm') {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(text, 'text/html');
+        doc.querySelectorAll('script').forEach(s => s.remove());
+        chapters = splitHtmlByHeadings(doc.body ? doc.body.innerHTML : text, bookTitle);
+      } else {
+        const lines = text.replace(/\r\n/g, '\n').split('\n');
+        const chapterRegex = /^\s*(第[零一二三四五六七八九十百千万0-9]+[章节回卷集部篇]|Chapter\s+\d+|序言|楔子|前言|后记|尾声)(\s+.*|$)/i;
+        let currentTitle = '正文开始';
+        let currentParagraphs = [];
+
+        const flushChapter = () => {
+          if (currentParagraphs.length > 0) {
+            const html = `<h2>${escapeHtml(currentTitle)}</h2>` +
+              currentParagraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+            chapters.push({ title: currentTitle, content: html });
+            currentParagraphs = [];
+          }
+        };
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+
+          if (line.length < 50 && chapterRegex.test(line)) {
+            flushChapter();
+            currentTitle = line;
+          } else {
+            currentParagraphs.push(line);
+            if (chapters.length === 0 && currentParagraphs.length >= 350) {
+              currentTitle = `${bookTitle} (片段 ${chapters.length + 1})`;
+              flushChapter();
+              currentTitle = `${bookTitle} (片段 ${chapters.length + 1})`;
+            }
+          }
+        }
+        flushChapter();
+      }
+
+      chapters.unshift({
+        title: '封面 · 图书信息',
+        isCover: true,
+        content: buildCoverChapterHtml(coverUrl, bookTitle, authorLabel, formatLabel)
+      });
+
+      return {
+        id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: bookTitle,
+        author: authorLabel,
+        format: formatLabel,
+        coverUrl,
+        chapters
+      };
+    }
+
+    function resolveRelativePath(baseDir, relativePath) {
+      const stack = baseDir ? baseDir.split('/').filter(Boolean) : [];
+      const parts = relativePath.split('/');
+      for (const part of parts) {
+        if (part === '.' || part === '') continue;
+        if (part === '..') stack.pop();
+        else stack.push(part);
+      }
+      return stack.join('/');
+    }
+
+    function linkEpubChapterAnchors(chapters) {
+      const chapterByPath = new Map();
+      const chapterByPathLower = new Map();
+      const chapterByAnchor = new Map();
+
+      chapters.forEach((chapter, index) => {
+        if (chapter.sourcePath) {
+          chapterByPath.set(chapter.sourcePath, index);
+          chapterByPathLower.set(chapter.sourcePath.toLowerCase(), index);
+        }
+        const doc = new DOMParser().parseFromString(chapter.content || '', 'text/html');
+        doc.querySelectorAll('[id], a[name]').forEach(el => {
+          const anchorId = el.id || el.getAttribute('name');
+          if (anchorId && !chapterByAnchor.has(anchorId)) chapterByAnchor.set(anchorId, index);
+        });
+      });
+
+      chapters.forEach((chapter, sourceIndex) => {
+        const doc = new DOMParser().parseFromString(chapter.content || '', 'text/html');
+        const sourcePath = chapter.sourcePath || '';
+        const sourceDir = sourcePath.includes('/') ? sourcePath.substring(0, sourcePath.lastIndexOf('/') + 1) : '';
+
+        doc.querySelectorAll('a[href]').forEach(anchor => {
+          const rawHref = (anchor.getAttribute('href') || '').trim();
+          if (!rawHref || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(rawHref)) return;
+
+          const hashAt = rawHref.indexOf('#');
+          const fragmentRaw = hashAt >= 0 ? rawHref.slice(hashAt + 1).split('?')[0] : '';
+          const fileRaw = (hashAt >= 0 ? rawHref.slice(0, hashAt) : rawHref).split('?')[0];
+          let fragment = fragmentRaw;
+          let filePart = fileRaw;
+          try { fragment = decodeURIComponent(fragmentRaw); } catch (_) {}
+          try { filePart = decodeURIComponent(fileRaw); } catch (_) {}
+
+          let targetPath = sourcePath;
+          if (filePart) {
+            targetPath = filePart.startsWith('/')
+              ? resolveRelativePath('', filePart.replace(/^\/+/, ''))
+              : resolveRelativePath(sourceDir, filePart);
+          }
+
+          let targetChapter = chapterByPath.has(targetPath)
+            ? chapterByPath.get(targetPath)
+            : (chapterByPathLower.has(targetPath.toLowerCase()) ? chapterByPathLower.get(targetPath.toLowerCase()) : -1);
+          if (targetChapter < 0 && fragment && chapterByAnchor.has(fragment)) {
+            targetChapter = chapterByAnchor.get(fragment);
+          }
+          if (targetChapter < 0 && !filePart) targetChapter = sourceIndex;
+          if (targetChapter < 0) return;
+
+          anchor.dataset.readerInternalLink = 'true';
+          anchor.dataset.readerTargetChapter = String(targetChapter);
+          if (fragment) anchor.dataset.readerTargetId = fragment;
+          anchor.setAttribute('href', '#');
+          anchor.setAttribute('aria-label', anchor.getAttribute('aria-label') || anchor.textContent.trim() || '跳转注释');
+        });
+
+        chapter.content = doc.body ? doc.body.innerHTML : chapter.content;
+      });
+    }
+
+    function splitHtmlByHeadings(html, fallbackTitle) {
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      const chapters = [];
+      let currentTitle = fallbackTitle;
+      let currentNodes = [];
+
+      const flush = () => {
+        if (currentNodes.length > 0) {
+          chapters.push({
+            title: currentTitle,
+            content: currentNodes.join('')
+          });
+          currentNodes = [];
+        }
+      };
+
+      Array.from(temp.childNodes).forEach(node => {
+        if (node.nodeType === 1 && ['H1', 'H2'].includes(node.tagName)) {
+          flush();
+          currentTitle = node.textContent.trim() || fallbackTitle;
+          currentNodes.push(node.outerHTML);
+        } else if (node.nodeType === 1) {
+          currentNodes.push(node.outerHTML);
+        } else if (node.nodeType === 3 && node.textContent.trim()) {
+          currentNodes.push(`<p>${escapeHtml(node.textContent.trim())}</p>`);
+        }
+      });
+      flush();
+
+      return chapters.length > 0 ? chapters : [{ title: fallbackTitle, content: html }];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function getBookProgressKey(book) {
+      if (book._progressKey) return book._progressKey;
+      const signature = [book.title || '', book.author || '', book.format || '',
+        ...(book.chapters || []).map(ch => `${ch.title || ''}:${String(ch.content || '').slice(0, 100)}:${String(ch.content || '').slice(-40)}`)
+      ].join('|');
+      let hash = 2166136261;
+      for (let i = 0; i < signature.length; i++) {
+        hash ^= signature.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      book._progressKey = (hash >>> 0).toString(36);
+      return book._progressKey;
+    }
+
+    function saveReadingProgress() {
+      if (!state.currentBook || !state.progressKey) return;
+      const wrapper = document.getElementById('scrollModeWrapper');
+      const record = {
+        chapterIndex: state.currentChapterIndex,
+        readMode: state.readMode,
+        currentPage: state.currentPage,
+        scrollTop: wrapper ? wrapper.scrollTop : 0,
+        updatedAt: Date.now()
+      };
+      try {
+        localStorage.setItem(`chatreader_reading_progress:${state.progressKey}`, JSON.stringify(record));
+      } catch (error) {
+        console.warn('保存阅读进度失败：', error);
+      }
+    }
+
+    let readingProgressSaveTimer = null;
+    function scheduleSaveReadingProgress() {
+      clearTimeout(readingProgressSaveTimer);
+      readingProgressSaveTimer = setTimeout(saveReadingProgress, 300);
+    }
+
+    function loadBook(book) {
+      stopTTS('已切换图书');
+      state.currentBook = book;
+      state.tocExpanded = new Set();
+      state.progressKey = getBookProgressKey(book);
+      state.currentChapterIndex = 0;
+      state.currentPage = 0;
+      state.pendingScrollTop = 0;
+      try {
+        const saved = JSON.parse(localStorage.getItem(`chatreader_reading_progress:${state.progressKey}`) || 'null');
+        if (saved) {
+          state.currentChapterIndex = Math.min(Math.max(0, Number(saved.chapterIndex) || 0), Math.max(0, book.chapters.length - 1));
+          state.currentPage = Math.max(0, Number(saved.currentPage) || 0);
+          state.pendingScrollTop = Math.max(0, Number(saved.scrollTop) || 0);
+        }
+      } catch (error) {
+        console.warn('读取阅读进度失败：', error);
+      }
+
+      document.getElementById('bookTitleHeader').textContent = book.title;
+      document.getElementById('headerMiniCover').src = book.coverUrl || '';
+      document.getElementById('sidebarBookCover').src = book.coverUrl || '';
+      document.getElementById('sidebarBookTitle').textContent = book.title;
+      document.getElementById('sidebarBookAuthor').textContent = book.author || '未知作者';
+      document.getElementById('formatBadge').textContent = book.format;
+
+      renderTocList();
+      renderBookshelfList();
+      renderCurrentChapter();
+    }
+
+    function selectChapter(index, options = {}) {
+      if (!state.currentBook) return;
+      stopTTS('已切换章节');
+      if (index < 0 || index >= state.currentBook.chapters.length) return;
+      state.currentChapterIndex = index;
+      state.currentPage = 0;
+      state.pendingScrollTop = 0;
+      state.pendingAnchorTarget = options.targetId || '';
+      renderTocList();
+      renderCurrentChapter();
+      dismissSelectionTTSBar();
+      if (state.readMode === 'scroll' && state.pendingAnchorTarget) {
+        requestAnimationFrame(() => requestAnimationFrame(completePendingAnchorJump));
+      }
+      saveReadingProgress();
+      closeSidebarOnMobile();
+    }
+
+    function findReaderAnchor(root, id) {
+      if (!root || !id) return null;
+      return Array.from(root.querySelectorAll('[id], a[name]')).find(el =>
+        el.id === id || (el.tagName === 'A' && el.getAttribute('name') === id)
+      ) || null;
+    }
+
+    function completePendingAnchorJump() {
+      const targetId = state.pendingAnchorTarget;
+      if (!targetId) return;
+      const root = state.readMode === 'paginated'
+        ? document.getElementById('pageColumnsTrack')
+        : document.getElementById('scrollContentBox');
+      const target = findReaderAnchor(root, targetId);
+      state.pendingAnchorTarget = '';
+      if (!target) {
+        console.warn('未找到 EPUB 注释锚点：', targetId);
+        return;
+      }
+
+      target.classList.add('reader-anchor-target');
+      setTimeout(() => target.classList.remove('reader-anchor-target'), 1600);
+
+      if (state.readMode === 'paginated') {
+        const viewport = document.getElementById('pageViewport');
+        const step = viewport.clientWidth + 48;
+        const targetRect = target.getBoundingClientRect();
+        const viewportRect = viewport.getBoundingClientRect();
+        const untransformedX = targetRect.left - viewportRect.left + state.currentPage * step;
+        state.currentPage = Math.min(Math.max(0, Math.floor(Math.max(0, untransformedX) / step)), state.totalPages - 1);
+        applyPageTransform();
+      } else {
+        const wrapper = document.getElementById('scrollModeWrapper');
+        const targetRect = target.getBoundingClientRect();
+        const wrapperRect = wrapper.getBoundingClientRect();
+        wrapper.scrollTo({
+          top: wrapper.scrollTop + targetRect.top - wrapperRect.top - 24,
+          behavior: 'smooth'
+        });
+        scheduleSaveReadingProgress();
+      }
+    }
+
+    function handleReaderInternalLinkClick(event) {
+      const anchor = event.target.closest && event.target.closest('a[data-reader-internal-link="true"]');
+      if (!anchor) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const chapterIndex = Number(anchor.dataset.readerTargetChapter);
+      const targetId = anchor.dataset.readerTargetId || '';
+      if (!Number.isInteger(chapterIndex) || !state.currentBook || chapterIndex < 0 || chapterIndex >= state.currentBook.chapters.length) {
+        console.warn('EPUB 注释链接目标无效：', anchor);
+        return;
+      }
+
+      if (chapterIndex !== state.currentChapterIndex) {
+        selectChapter(chapterIndex, { targetId });
+      } else if (targetId) {
+        state.pendingAnchorTarget = targetId;
+        requestAnimationFrame(completePendingAnchorJump);
+      }
+    }
+
+    function renderCurrentChapter() {
+      const book = state.currentBook;
+      if (!book || !book.chapters.length) return;
+
+      const chapter = book.chapters[state.currentChapterIndex];
+      const totalChaps = book.chapters.length;
+
+      document.getElementById('chapterTitleHeader').textContent = `— ${chapter.title}`;
+      document.getElementById('readingProgressBadge').textContent = `${state.currentChapterIndex + 1} / ${totalChaps} 章`;
+
+      const fontClass = getFontClass(state.fontFamily);
+
+      if (state.readMode === 'scroll') {
+        document.getElementById('scrollModeWrapper').classList.remove('hidden');
+        document.getElementById('paginatedModeWrapper').classList.add('hidden');
+
+        const scrollBox = document.getElementById('scrollContentBox');
+        scrollBox.className = `max-w-3xl mx-auto transition-all duration-200 ${fontClass}`;
+        scrollBox.style.fontSize = `${state.fontSize}px`;
+        scrollBox.style.lineHeight = state.lineHeight;
+
+        if (state.chatBubbleStyle) {
+          scrollBox.innerHTML = `
+            <div class="flex justify-end mb-6 mt-2">
+              <div class="bg-[#f4f4f4] dark:bg-[#2f2f2f] text-gray-800 dark:text-gray-100 px-5 py-2.5 rounded-3xl max-w-[85%] text-sm font-sans-sc shadow-sm">
+                ${chapter.isCover ? '正在为您展示图书封面与信息：' : '请为您朗读并展开：'}<span class="font-semibold">${escapeHtml(chapter.title)}</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-4 mb-10">
+              <div class="w-8 h-8 rounded-full bg-gpt-accent text-white flex items-center justify-center flex-shrink-0 mt-1 shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+              </div>
+              <div class="flex-1 min-w-0 reader-content">
+                ${chapter.content}
+              </div>
+            </div>
+
+            ${renderChapterFooterNav()}
+          `;
+        } else {
+          scrollBox.innerHTML = `
+            <article class="reader-content py-4">
+              ${chapter.content}
+            </article>
+            ${renderChapterFooterNav()}
+          `;
+        }
+
+        const scrollWrapper = document.getElementById('scrollModeWrapper');
+        scrollWrapper.scrollTop = Math.max(0, Number(state.pendingScrollTop) || 0);
+        state.pendingScrollTop = 0;
+        updatePageIndicatorText(`${state.currentChapterIndex + 1}/${totalChaps}章`);
+
+        setTimeout(() => {
+          updateScrollProgressBar();
+          saveReadingProgress();
+          refreshTTSDomTextIndex();
+        }, 60);
+
+      } else {
+        document.getElementById('scrollModeWrapper').classList.add('hidden');
+        document.getElementById('chapterProgressBar').classList.add('hidden');
+        document.getElementById('paginatedModeWrapper').classList.remove('hidden');
+
+        const track = document.getElementById('pageColumnsTrack');
+        track.className = `h-full paginated-columns reader-content transition-transform duration-300 ease-out ${fontClass}`;
+        track.style.fontSize = `${state.fontSize}px`;
+        track.style.lineHeight = state.lineHeight;
+        track.innerHTML = chapter.content;
+
+        track.querySelectorAll('img').forEach(img => {
+          if (!img.complete) {
+            img.addEventListener('load', () => {
+              if (state.readMode === 'paginated') recalculatePagination(true);
+            }, { once: true });
+          }
+        });
+
+        requestAnimationFrame(() => {
+          recalculatePagination(false);
+          refreshTTSDomTextIndex();
+        });
+      }
+    }
+
+    function renderChapterFooterNav() {
+      const hasPrev = state.currentChapterIndex > 0;
+      const hasNext = state.currentBook && state.currentChapterIndex < state.currentBook.chapters.length - 1;
+      return `
+        <div class="flex items-center justify-between pt-8 pb-4 border-t border-gpt-lightBorder dark:border-gpt-darkBorder font-sans-sc text-sm">
+          <button onclick="selectChapter(${state.currentChapterIndex - 1})" ${!hasPrev ? 'disabled' : ''} class="px-4 py-2 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover disabled:opacity-30 disabled:pointer-events-none transition-colors">
+            ← 上一章
+          </button>
+          <span class="text-xs text-gray-400">${state.currentChapterIndex + 1} / ${state.currentBook.chapters.length}</span>
+          <button onclick="selectChapter(${state.currentChapterIndex + 1})" ${!hasNext ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-gpt-accent text-white hover:opacity-90 disabled:opacity-30 disabled:pointer-events-none transition-opacity">
+            ${state.currentChapterIndex === 0 ? '开始阅读正文 →' : '下一章 →'}
+          </button>
+        </div>
+      `;
+    }
+
+    function recalculatePagination(keepRatio = false) {
+      const viewport = document.getElementById('pageViewport');
+      const track = document.getElementById('pageColumnsTrack');
+      if (!viewport || !track) return;
+
+      const viewportWidth = viewport.clientWidth;
+      const viewportHeight = viewport.clientHeight;
+      if (viewportWidth <= 0 || viewportHeight <= 0) return;
+
+      const prevRatio = state.totalPages > 1 ? state.currentPage / state.totalPages : 0;
+
+      const gap = 48;
+      track.style.columnWidth = `${viewportWidth}px`;
+      track.style.columnGap = `${gap}px`;
+      track.style.height = `${viewportHeight}px`;
+
+      const totalScrollWidth = track.scrollWidth;
+      const pageStep = viewportWidth + gap;
+      const pages = Math.max(1, Math.round((totalScrollWidth + gap) / pageStep));
+
+      state.totalPages = pages;
+      if (keepRatio) {
+        state.currentPage = Math.min(pages - 1, Math.round(prevRatio * pages));
+      } else {
+        state.currentPage = Math.min(state.currentPage, pages - 1);
+      }
+
+      applyPageTransform();
+      if (state.pendingAnchorTarget) requestAnimationFrame(completePendingAnchorJump);
+    }
+
+    function updatePageIndicatorText(text) {
+      const desktopEl = document.getElementById('pageIndicatorText');
+      const mobileEl = document.getElementById('pageIndicatorTextMobile');
+      if (desktopEl) desktopEl.textContent = text;
+      if (mobileEl) mobileEl.textContent = text.replace(/\s+/g, '');
+    }
+
+    function applyPageTransform() {
+      const viewport = document.getElementById('pageViewport');
+      const track = document.getElementById('pageColumnsTrack');
+      const gap = 48;
+      const offset = state.currentPage * (viewport.clientWidth + gap);
+      track.style.transform = `translateX(-${offset}px)`;
+      updatePageIndicatorText(`${state.currentPage + 1} / ${state.totalPages}`);
+      updatePageProgressBar();
+      saveReadingProgress();
+    }
+
+    function updatePageProgressBar() {
+      const bar = document.getElementById('pageProgressBar');
+      const thumb = document.getElementById('pageProgressThumb');
+      if (!bar || !thumb) return;
+      if (state.readMode === 'paginated') bar.classList.remove('hidden');
+      else bar.classList.add('hidden');
+
+      const total = Math.max(1, state.totalPages || 1);
+      const thumbRatio = Math.min(1, Math.max(0.08, 1 / total));
+      const thumbWidth = thumbRatio * 100;
+      const progress = total > 1 ? state.currentPage / (total - 1) : 0;
+      const maxLeft = 100 - thumbWidth;
+      thumb.style.width = `${thumbWidth}%`;
+      thumb.style.left = `${progress * maxLeft}%`;
+      bar.setAttribute('aria-valuemax', String(total));
+      bar.setAttribute('aria-valuenow', String(state.currentPage + 1));
+    }
+
+    function seekPageByProgress(event) {
+      if (state.readMode !== 'paginated' || !state.totalPages) return;
+      const bar = document.getElementById('pageProgressBar');
+      const rect = bar.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      state.currentPage = Math.round(ratio * Math.max(0, state.totalPages - 1));
+      applyPageTransform();
+    }
+
+    function turnPage(delta) {
+      if (!state.currentBook) return;
+      const targetPage = state.currentPage + delta;
+
+      if (targetPage >= 0 && targetPage < state.totalPages) {
+        state.currentPage = targetPage;
+        applyPageTransform();
+      } else if (targetPage >= state.totalPages) {
+        if (state.currentChapterIndex < state.currentBook.chapters.length - 1) {
+          stopTTS('已切换章节');
+          state.currentChapterIndex++;
+          state.currentPage = 0;
+          renderTocList();
+          renderCurrentChapter();
+        }
+      } else if (targetPage < 0) {
+        if (state.currentChapterIndex > 0) {
+          stopTTS('已切换章节');
+          state.currentChapterIndex--;
+          renderTocList();
+          renderCurrentChapter();
+          requestAnimationFrame(() => {
+            recalculatePagination(false);
+            state.currentPage = Math.max(0, state.totalPages - 1);
+            applyPageTransform();
+          });
+        }
+      }
+    }
+
+    function handlePrevAction() {
+      if (state.readMode === 'paginated') {
+        turnPage(-1);
+      } else {
+        selectChapter(state.currentChapterIndex - 1);
+      }
+    }
+
+    function handleNextAction() {
+      if (state.readMode === 'paginated') {
+        turnPage(1);
+      } else {
+        selectChapter(state.currentChapterIndex + 1);
+      }
+    }
+
+    // ==================== Azure Speech 云端 TTS（纯前端直连） ====================
+    function isAzureTTSReady() {
+      return Boolean(state.azureKey.trim() && state.azureRegion.trim());
+    }
+
+    function updateAzureTTSBadgeAndStatus(customStatus = '') {
+      const badge = document.getElementById('ttsVoiceBadge');
+      const dot = document.getElementById('ttsStatusDot');
+      const sidebarDot = document.getElementById('sidebarAzureDot');
+      const status = document.getElementById('ttsStatusText');
+      const voiceName = AZURE_VOICE_LABELS[state.azureVoice] || state.azureVoice;
+      if (badge) badge.textContent = `Azure · ${voiceName}`;
+
+      const ready = isAzureTTSReady();
+      const dotClass = `inline-block w-1.5 h-1.5 rounded-full ${ready ? 'bg-gpt-accent' : 'bg-amber-400'}`;
+      if (dot) dot.className = dotClass;
+      if (sidebarDot) sidebarDot.className = dotClass;
+
+      if (status && !state.ttsPlaying && !state.ttsLoading) {
+        if (customStatus) {
+          status.textContent = customStatus;
+        } else if (ready) {
+          status.textContent = `Azure · ${voiceName} 就绪`;
+        } else {
+          status.textContent = isMobileViewport() ? '请在左上角菜单 → 设置中配置 Azure 语音' : '请点击右侧配置 Azure Speech Key 与 Region';
+        }
+      }
+    }
+
+    function getPersistentTTSAudio() {
+      if (!state.ttsAudio) {
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.playsInline = true;
+        audio.setAttribute('playsinline', '');
+        state.ttsAudio = audio;
+      }
+      return state.ttsAudio;
+    }
+
+    // iOS Safari 要求在用户点击的同步调用栈内解锁音频元素，后续异步 fetch 后才能连续播放
+    function unlockIOSAudio() {
+      const audio = getPersistentTTSAudio();
+      if (state.ttsAudioUnlocked) return audio;
+      try {
+        audio.src = SILENT_WAV_DATA_URI;
+        audio.muted = true;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audio.pause();
+            audio.muted = false;
+            state.ttsAudioUnlocked = true;
+          }).catch(() => {
+            audio.muted = false;
+          });
+        } else {
+          audio.muted = false;
+          state.ttsAudioUnlocked = true;
+        }
+      } catch (_) {
+        audio.muted = false;
+      }
+      return audio;
+    }
+
+    function updateMediaSession() {
+      if (!('mediaSession' in navigator) || !state.currentBook) return;
+      try {
+        const chapter = state.currentBook.chapters[state.ttsChapterIndex] || state.currentBook.chapters[state.currentChapterIndex];
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: chapter ? chapter.title : state.currentBook.title,
+          artist: state.currentBook.author || 'ChatReader',
+          album: state.currentBook.title
+        });
+        navigator.mediaSession.setActionHandler('play', () => {
+          if (state.ttsPlaying && state.ttsPaused) toggleTTSPlayback();
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          if (state.ttsPlaying && !state.ttsPaused) toggleTTSPlayback();
+        });
+        navigator.mediaSession.setActionHandler('stop', () => stopTTS());
+      } catch (_) {}
+    }
+
+    function initTTSControls() {
+      const rateInputs = [document.getElementById('ttsRateInput'), document.getElementById('ttsRateInputSettings')];
+      const rateLabels = [document.getElementById('ttsRateLabel'), document.getElementById('ttsRateLabelSettings')];
+      const contInputs = [document.getElementById('ttsContinuousInput'), document.getElementById('ttsContinuousInputSettings')];
+      rateInputs.forEach(el => { if (el) el.value = String(state.ttsRate); });
+      rateLabels.forEach(el => { if (el) el.textContent = `${state.ttsRate.toFixed(1)}x`; });
+      contInputs.forEach(el => { if (el) el.checked = state.ttsContinuous; });
+      updateTTSUI();
+      updateAzureTTSBadgeAndStatus();
+    }
+
+    function openSettingsPage(focusSection = '') {
+      closeSidebarOnMobile();
+      const page = document.getElementById('settingsPage');
+      if (!page) return;
+      document.getElementById('azureKeyInput').value = state.azureKey;
+      document.getElementById('azureRegionInput').value = state.azureRegion;
+      document.getElementById('azureVoiceSelect').value = state.azureVoice;
+      document.getElementById('azureStyleSelect').value = state.azureStyle;
+      const resultEl = document.getElementById('azureTestResult');
+      if (resultEl) {
+        resultEl.classList.add('hidden');
+        resultEl.textContent = '';
+      }
+      updateFontButtonsUI();
+      updateModeButtonsUI();
+      updateFontSizeLabelsUI();
+      updateChatBubbleStatusUI();
+      page.classList.remove('hidden');
+
+      const scrollBody = document.getElementById('settingsScrollBody');
+      if (focusSection === 'azure') {
+        requestAnimationFrame(() => {
+          document.getElementById('azureSettingsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      } else if (scrollBody) {
+        scrollBody.scrollTop = 0;
+      }
+    }
+
+    function closeSettingsPage() {
+      const page = document.getElementById('settingsPage');
+      if (page) page.classList.add('hidden');
+    }
+
+    function openAzureTTSModal() {
+      openSettingsPage('azure');
+    }
+
+    function closeAzureTTSModal() {
+      closeSettingsPage();
+    }
+
+    function saveAzureTTSConfig(closeAfter = true) {
+      const key = document.getElementById('azureKeyInput').value.trim();
+      const region = document.getElementById('azureRegionInput').value.trim().toLowerCase();
+      const voice = document.getElementById('azureVoiceSelect').value;
+      const style = document.getElementById('azureStyleSelect').value;
+
+      state.azureKey = key;
+      state.azureRegion = region || 'eastasia';
+      state.azureVoice = voice || 'zh-CN-XiaoxiaoNeural';
+      state.azureStyle = style || '';
+
+      localStorage.setItem('chatreader_azure_tts_key', state.azureKey);
+      localStorage.setItem('chatreader_azure_tts_region', state.azureRegion);
+      localStorage.setItem('chatreader_azure_tts_voice', state.azureVoice);
+      localStorage.setItem('chatreader_azure_tts_style', state.azureStyle);
+
+      updateAzureTTSBadgeAndStatus();
+      if (closeAfter) {
+        closeSettingsPage();
+      } else {
+        const resultEl = document.getElementById('azureTestResult');
+        if (resultEl) {
+          resultEl.classList.remove('hidden');
+          resultEl.className = 'text-[11px] px-3 py-2 rounded-lg bg-gpt-accent/15 text-gpt-accent';
+          resultEl.textContent = '语音配置已保存。';
+        }
+      }
+    }
+
+    async function testAzureTTSConfig() {
+      unlockIOSAudio();
+      const key = document.getElementById('azureKeyInput').value.trim();
+      const region = document.getElementById('azureRegionInput').value.trim().toLowerCase() || 'eastasia';
+      const voice = document.getElementById('azureVoiceSelect').value || 'zh-CN-XiaoxiaoNeural';
+      const style = document.getElementById('azureStyleSelect').value || '';
+      const resultEl = document.getElementById('azureTestResult');
+      const btn = document.getElementById('azureTestBtn');
+
+      resultEl.classList.remove('hidden');
+      resultEl.className = 'text-[11px] px-3 py-2 rounded-lg bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300';
+      resultEl.textContent = '正在连接 Azure 语音服务试听...';
+      btn.disabled = true;
+
+      try {
+        const sampleText = voice.startsWith('en-')
+          ? 'Hello! Azure Neural Text to Speech is ready for ChatReader.'
+          : '你好，Azure 神经语音朗读已连接成功，祝您阅读愉快。';
+        const payload = await requestAzureTTS(sampleText, state.ttsRate, undefined, { key, region, voice, style });
+        const audio = getPersistentTTSAudio();
+        cleanupTTSAudioUrlOnly();
+        state.ttsAudioUrl = URL.createObjectURL(payload.audioBlob);
+        audio.onplay = null;
+        audio.ontimeupdate = null;
+        audio.onended = () => cleanupTTSAudioUrlOnly();
+        audio.onerror = () => cleanupTTSAudioUrlOnly();
+        audio.src = state.ttsAudioUrl;
+        await audio.play();
+        resultEl.className = 'text-[11px] px-3 py-2 rounded-lg bg-gpt-accent/15 text-gpt-accent';
+        resultEl.textContent = '连接成功！正在播放试听语音。';
+      } catch (error) {
+        resultEl.className = 'text-[11px] px-3 py-2 rounded-lg bg-red-500/15 text-red-500';
+        resultEl.textContent = `测试失败：${error.message || '请检查配置'}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function escapeXml(str) {
+      return String(str || '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&apos;'
+      }[ch]));
+    }
+
+    function buildAzureSSML(text, { voice, rate, style }) {
+      const safeVoice = voice || 'zh-CN-XiaoxiaoNeural';
+      const lang = safeVoice.split('-').slice(0, 2).join('-') || 'zh-CN';
+      const ratePercent = Math.round(((Number(rate) || 1) - 1) * 100);
+      const rateAttr = `${ratePercent >= 0 ? '+' : ''}${ratePercent}%`;
+      const escapedText = escapeXml(text);
+      const prosodyBlock = `<prosody rate="${rateAttr}">${escapedText}</prosody>`;
+      const innerBlock = style
+        ? `<mstts:express-as style="${escapeXml(style)}">${prosodyBlock}</mstts:express-as>`
+        : prosodyBlock;
+
+      return [
+        `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${escapeXml(lang)}">`,
+        `<voice name="${escapeXml(safeVoice)}">${innerBlock}</voice>`,
+        `</speak>`
+      ].join('');
+    }
+
+    function formatAzureHttpError(status, detail) {
+      if (status === 401) return '认证失败 (401)：请检查 Azure Speech Key 与 Region 是否匹配';
+      if (status === 403) return '拒绝访问 (403)：订阅额度不足或密钥无权限';
+      if (status === 429) return '请求过于频繁 (429)：触发限流，请稍后再试';
+      if (status === 400) return `参数错误 (400)：${detail || '请检查所选音色是否支持当前情感风格'}`;
+      return `Azure TTS 请求失败 (${status})${detail ? `：${detail}` : ''}`;
+    }
+
+    async function requestAzureTTS(text, rate, signal, overrides = {}) {
+      const voice = overrides.voice || state.azureVoice;
+      const style = overrides.style !== undefined ? overrides.style : state.azureStyle;
+      const key = (overrides.key !== undefined ? overrides.key : state.azureKey).trim();
+      const region = (overrides.region !== undefined ? overrides.region : state.azureRegion).trim().toLowerCase();
+      if (!key || !region) {
+        throw new Error('请先配置 Azure Speech Key 和 Region');
+      }
+
+      const endpoint = `https://${encodeURIComponent(region)}.tts.speech.microsoft.com/cognitiveservices/v1`;
+      const ssml = buildAzureSSML(text, { voice, rate, style });
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': key,
+          'Content-Type': 'application/ssml+xml',
+          'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3'
+        },
+        body: ssml,
+        signal
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        throw new Error(formatAzureHttpError(response.status, errText.slice(0, 120)));
+      }
+
+      const audioBlob = await response.blob();
+      if (!audioBlob || audioBlob.size === 0) {
+        throw new Error('Azure 未返回有效的音频数据');
+      }
+      return { audioBlob, words: [] };
+    }
+
+    function setTTSRate(value) {
+      const rate = Math.min(1.5, Math.max(0.7, parseFloat(value) || 1.0));
+      state.ttsRate = rate;
+      localStorage.setItem('chatreader_azure_tts_rate', String(rate));
+      [document.getElementById('ttsRateInput'), document.getElementById('ttsRateInputSettings')].forEach(el => {
+        if (el) el.value = String(rate);
+      });
+      [document.getElementById('ttsRateLabel'), document.getElementById('ttsRateLabelSettings')].forEach(el => {
+        if (el) el.textContent = `${rate.toFixed(1)}x`;
+      });
+      if (state.ttsAudio && Number.isFinite(state.ttsAudio.playbackRate)) {
+        state.ttsAudio.playbackRate = rate / (state.ttsAppliedRate || 1.0);
+      }
+    }
+
+    function setTTSContinuous(enabled) {
+      state.ttsContinuous = !!enabled;
+      localStorage.setItem('chatreader_tts_continuous', String(state.ttsContinuous));
+      [document.getElementById('ttsContinuousInput'), document.getElementById('ttsContinuousInputSettings')].forEach(el => {
+        if (el) el.checked = state.ttsContinuous;
+      });
+    }
+
+    function getRenderedChapterRoot() {
+      if (state.readMode === 'paginated') return document.getElementById('pageColumnsTrack');
+      const box = document.getElementById('scrollContentBox');
+      return box?.querySelector('.reader-content') || box;
+    }
+
+    function refreshTTSDomTextIndex() {
+      if (!state.ttsPlaying || state.ttsChapterIndex !== state.currentChapterIndex) return;
+      state.ttsTextIndex = buildReaderTextIndex(getRenderedChapterRoot());
+      state.ttsLastHighlightKey = '';
+      if (state.ttsCurrentEnd > state.ttsCurrentStart) {
+        setTTSHighlight(state.ttsCurrentStart, state.ttsCurrentEnd);
+      }
+    }
+
+    // 与 extractReadableText() 使用相同的结构化规则，同时为每个可读字符保留 DOM Text 节点和 offset。
+    function buildReaderTextIndex(root) {
+      if (!root) return { text: '', map: [] };
+      const raw = [];
+      const blockTags = new Set(['ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DIV', 'FIGCAPTION', 'FIGURE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'OL', 'P', 'PRE', 'SECTION', 'TABLE', 'TR', 'UL']);
+      const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'NAV', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'SVG']);
+      const pushSynthetic = ch => raw.push({ ch, node: null, offset: 0 });
+      const walk = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const value = node.nodeValue || '';
+          for (let i = 0; i < value.length; i++) raw.push({ ch: value[i], node, offset: i });
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE && node !== root) return;
+        if (node.nodeType === Node.ELEMENT_NODE && (skipTags.has(node.tagName) || node.getAttribute('aria-hidden') === 'true')) return;
+        if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'BR') { pushSynthetic('\n'); return; }
+        if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'IMG') {
+          const alt = node.getAttribute('alt') || '';
+          for (const ch of alt) pushSynthetic(ch);
+          if (alt) pushSynthetic('\n');
+          return;
+        }
+        const isBlock = node.nodeType === Node.ELEMENT_NODE && blockTags.has(node.tagName);
+        if (isBlock) pushSynthetic('\n');
+        Array.from(node.childNodes || []).forEach(walk);
+        if (isBlock) pushSynthetic('\n');
+      };
+      walk(root);
+
+      const out = [];
+      const map = [];
+      let i = 0;
+      while (i < raw.length) {
+        let ch = raw[i].ch === '\u00a0' ? ' ' : raw[i].ch;
+        if (/[\t\f\v ]/.test(ch)) {
+          let first = raw[i];
+          while (i < raw.length && /[\t\f\v ]/.test(raw[i].ch === '\u00a0' ? ' ' : raw[i].ch)) i++;
+          if (out.length && out[out.length - 1] !== '\n') {
+            out.push(' ');
+            map.push(first.node ? first : (raw[i] || first));
+          }
+          continue;
+        }
+        if (ch === '\n') {
+          while (out.length && out[out.length - 1] === ' ') { out.pop(); map.pop(); }
+          if (out.length && out[out.length - 1] !== '\n') {
+            out.push('\n');
+            map.push(raw[i]);
+          }
+          i++;
+          while (i < raw.length && (raw[i].ch === '\n' || /[\t\f\v ]/.test(raw[i].ch === '\u00a0' ? ' ' : raw[i].ch))) i++;
+          continue;
+        }
+        out.push(ch);
+        map.push(raw[i]);
+        i++;
+      }
+      while (out.length && (out[0] === ' ' || out[0] === '\n')) { out.shift(); map.shift(); }
+      while (out.length && (out[out.length - 1] === ' ' || out[out.length - 1] === '\n')) { out.pop(); map.pop(); }
+      return { text: out.join(''), map };
+    }
+
+    function extractReadableText(html) {
+      const temp = document.createElement('div');
+      temp.innerHTML = html || '';
+      return buildReaderTextIndex(temp).text;
+    }
+
+    function splitSpeechText(text, maxLen = 220) {
+      const chunks = [];
+      const str = String(text || '');
+      let pos = 0;
+      while (pos < str.length) {
+        while (pos < str.length && /\s/.test(str[pos])) pos++;
+        if (pos >= str.length) break;
+
+        // 按段落边界优先切分，保证单个朗读片段不跨段落，便于按段落精准翻页与高亮
+        const nextNewline = str.indexOf('\n', pos);
+        const paraEnd = nextNewline >= 0 ? nextNewline : str.length;
+        let end = Math.min(paraEnd, pos + maxLen);
+
+        if (end < paraEnd) {
+          const slice = str.slice(pos, end);
+          const sentenceBreak = Math.max(
+            slice.lastIndexOf('。'),
+            slice.lastIndexOf('！'),
+            slice.lastIndexOf('？'),
+            slice.lastIndexOf('；'),
+            slice.lastIndexOf('. '),
+            slice.lastIndexOf('! '),
+            slice.lastIndexOf('? ')
+          );
+          if (sentenceBreak > Math.floor(maxLen * 0.25)) {
+            end = pos + sentenceBreak + 1;
+          } else {
+            const clauseBreak = Math.max(
+              slice.lastIndexOf('，'),
+              slice.lastIndexOf('、'),
+              slice.lastIndexOf(','),
+              slice.lastIndexOf(' ')
+            );
+            if (clauseBreak > Math.floor(maxLen * 0.35)) {
+              end = pos + clauseBreak + 1;
+            }
+          }
+        }
+        let trimmedEnd = end;
+        while (trimmedEnd > pos && /\s/.test(str[trimmedEnd - 1])) trimmedEnd--;
+        if (trimmedEnd > pos) {
+          chunks.push({
+            text: str.slice(pos, trimmedEnd),
+            start: pos,
+            end: trimmedEnd
+          });
+        }
+        pos = end;
+      }
+      return chunks;
+    }
+
+    function getSelectionOffsetInChapter() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+      const selectedStr = sel.toString().trim();
+      if (!selectedStr) return null;
+      const root = getRenderedChapterRoot();
+      if (!root) return null;
+      const range = sel.getRangeAt(0);
+      try {
+        if (!root.contains(range.commonAncestorContainer) && !range.intersectsNode(root)) return null;
+      } catch (_) {
+        return null;
+      }
+
+      const index = buildReaderTextIndex(root);
+      if (!index.map.length) return null;
+
+      for (let i = 0; i < index.map.length; i++) {
+        const item = index.map[i];
+        if (!item?.node || !item.node.isConnected) continue;
+        try {
+          if (range.comparePoint(item.node, item.offset) >= 0) {
+            return { offset: i, preview: selectedStr };
+          }
+        } catch (_) {}
+      }
+
+      const normalizedPrefix = selectedStr.replace(/\s+/g, ' ').slice(0, 24);
+      const fallbackIdx = index.text.indexOf(normalizedPrefix);
+      if (fallbackIdx >= 0) return { offset: fallbackIdx, preview: selectedStr };
+      return null;
+    }
+
+    let selectionCheckTimer = null;
+    let selectionHideTimer = null;
+
+    function updateSelectionTTSBar() {
+      const info = getSelectionOffsetInChapter();
+      const bar = document.getElementById('ttsSelectionBar');
+      const label = document.getElementById('ttsSelectionLabel');
+      if (!bar || !label) return;
+
+      if (info) {
+        clearTimeout(selectionHideTimer);
+        state.selectedTTSOffset = info.offset;
+        state.selectedTTSChapterIndex = state.currentChapterIndex;
+        const cleanPreview = info.preview.replace(/\s+/g, ' ');
+        const snippet = cleanPreview.length > 14 ? `${cleanPreview.slice(0, 14)}…` : cleanPreview;
+        label.textContent = `从「${snippet}」开始朗读`;
+        bar.classList.remove('hidden');
+      } else {
+        clearTimeout(selectionHideTimer);
+        // 延迟隐藏，避免 iOS 点击按钮触发 selectionchange 清空选区导致点击失效
+        selectionHideTimer = setTimeout(() => {
+          state.selectedTTSOffset = null;
+          state.selectedTTSChapterIndex = -1;
+          bar.classList.add('hidden');
+        }, 180);
+      }
+    }
+
+    function initSelectionTTSListener() {
+      const scheduleUpdate = () => {
+        clearTimeout(selectionCheckTimer);
+        selectionCheckTimer = setTimeout(updateSelectionTTSBar, 60);
+      };
+      document.addEventListener('selectionchange', scheduleUpdate);
+      document.getElementById('readerArea')?.addEventListener('mouseup', scheduleUpdate);
+      document.getElementById('readerArea')?.addEventListener('touchend', scheduleUpdate, { passive: true });
+    }
+
+    function captureSelectionForTTS() {
+      if (state.selectedTTSOffset !== null) {
+        state.pendingSelectedTTSOffset = state.selectedTTSOffset;
+      } else {
+        const info = getSelectionOffsetInChapter();
+        if (info) state.pendingSelectedTTSOffset = info.offset;
+      }
+    }
+
+    function dismissSelectionTTSBar() {
+      clearTimeout(selectionHideTimer);
+      state.selectedTTSOffset = null;
+      state.selectedTTSChapterIndex = -1;
+      state.pendingSelectedTTSOffset = null;
+      const bar = document.getElementById('ttsSelectionBar');
+      if (bar) bar.classList.add('hidden');
+    }
+
+    function startTTSFromCharOffset(startOffset) {
+      if (!isAzureTTSReady()) {
+        openAzureTTSModal();
+        return;
+      }
+      if (!state.currentBook) return;
+      unlockIOSAudio();
+      if (state.ttsRequestController) {
+        state.ttsRequestController.abort();
+        state.ttsRequestController = null;
+      }
+      cleanupTTSAudio();
+      clearTTSHighlight();
+
+      state.ttsToken += 1;
+      state.ttsPlaying = true;
+      state.ttsPaused = false;
+      state.ttsLoading = false;
+      if (!prepareTTSChapter(state.currentChapterIndex, startOffset)) {
+        state.ttsPlaying = false;
+        document.getElementById('ttsStatusText').textContent = '选中位置之后没有可朗读的文字';
+        updateTTSUI();
+        return;
+      }
+      state.ttsChunkIndex = 0;
+      state.ttsLastProgressPercent = -1;
+      updateMediaSession();
+      updateTTSUI();
+      speakNextTTSChunk(state.ttsToken);
+    }
+
+    function startTTSFromSelection() {
+      let offset = state.selectedTTSOffset;
+      if (offset === null || state.selectedTTSChapterIndex !== state.currentChapterIndex) {
+        offset = state.pendingSelectedTTSOffset;
+      }
+      if (offset === null) {
+        const live = getSelectionOffsetInChapter();
+        if (live) offset = live.offset;
+      }
+      try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+      dismissSelectionTTSBar();
+      if (offset === null) return;
+      startTTSFromCharOffset(offset);
+    }
+
+    function prepareTTSChapter(chapterIndex, startCharOffset = 0) {
+      if (!state.currentBook || chapterIndex < 0 || chapterIndex >= state.currentBook.chapters.length) return false;
+      const chapter = state.currentBook.chapters[chapterIndex];
+      const root = getRenderedChapterRoot();
+      const domIndex = buildReaderTextIndex(root);
+      const text = (chapterIndex === state.currentChapterIndex && domIndex.text)
+        ? domIndex.text
+        : extractReadableText(chapter.content);
+      const safeStart = Math.min(Math.max(0, Math.floor(Number(startCharOffset) || 0)), text.length);
+      const rawChunks = splitSpeechText(text.slice(safeStart), 220);
+      const chunks = rawChunks.map(chunk => ({
+        text: chunk.text,
+        start: safeStart + chunk.start,
+        end: safeStart + chunk.end
+      }));
+      state.ttsChapterIndex = chapterIndex;
+      state.ttsChunks = chunks;
+      state.ttsChunkIndex = 0;
+      state.ttsTextLength = text.length;
+      state.ttsTextIndex = domIndex;
+      return chunks.length > 0;
+    }
+
+    async function toggleTTSPlayback() {
+      if (state.ttsPlaying && !state.ttsPaused) {
+        state.ttsPaused = true;
+        if (state.ttsAudio) state.ttsAudio.pause();
+        document.getElementById('ttsStatusText').textContent = state.ttsLoading ? '暂停中，等待当前语句合成完成' : '已暂停';
+        updateTTSUI();
+        return;
+      }
+
+      if (state.ttsPlaying && state.ttsPaused) {
+        state.ttsPaused = false;
+        if (state.ttsAudio && state.ttsAudioUrl) {
+          try {
+            await state.ttsAudio.play();
+            document.getElementById('ttsStatusText').textContent = '继续朗读中...';
+          } catch (error) {
+            state.ttsPaused = true;
+            document.getElementById('ttsStatusText').textContent = '浏览器阻止了播放，请再次点击继续';
+          }
+        } else if (!state.ttsLoading) {
+          unlockIOSAudio();
+          speakNextTTSChunk(state.ttsToken);
+        } else {
+          document.getElementById('ttsStatusText').textContent = '正在准备语音...';
+        }
+        updateTTSUI();
+        return;
+      }
+
+      // 如果当前有选中文本，直接点击「朗读」按钮也从选中位置开始
+      const activeSelection = getSelectionOffsetInChapter();
+      if (activeSelection) {
+        try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+        dismissSelectionTTSBar();
+        startTTSFromCharOffset(activeSelection.offset);
+        return;
+      }
+
+      if (!isAzureTTSReady()) {
+        openAzureTTSModal();
+        return;
+      }
+
+      if (!state.currentBook) return;
+      unlockIOSAudio();
+      state.ttsToken += 1;
+      state.ttsPlaying = true;
+      state.ttsPaused = false;
+      if (!prepareTTSChapter(state.currentChapterIndex)) {
+        state.ttsPlaying = false;
+        document.getElementById('ttsStatusText').textContent = '当前章节没有可朗读的文字';
+        updateTTSUI();
+        return;
+      }
+      const currentRatio = getCurrentReadingRatio();
+      const targetChar = currentRatio * state.ttsTextLength;
+      const resumeIndex = state.ttsChunks.findIndex(chunk => chunk.end >= targetChar);
+      state.ttsChunkIndex = resumeIndex >= 0 ? resumeIndex : Math.max(0, state.ttsChunks.length - 1);
+      state.ttsLastProgressPercent = -1;
+      updateMediaSession();
+      updateTTSUI();
+      speakNextTTSChunk(state.ttsToken);
+    }
+
+    async function speakNextTTSChunk(token) {
+      if (token !== state.ttsToken || !state.ttsPlaying || !state.currentBook || state.ttsPaused) return;
+      if (state.ttsChunkIndex >= state.ttsChunks.length) {
+        const nextChapter = state.ttsChapterIndex + 1;
+        if (state.ttsContinuous && nextChapter < state.currentBook.chapters.length) {
+          state.ttsChapterIndex = nextChapter;
+          state.currentChapterIndex = nextChapter;
+          state.currentPage = 0;
+          state.pendingScrollTop = 0;
+          renderTocList();
+          renderCurrentChapter();
+          requestAnimationFrame(() => {
+            if (!prepareTTSChapter(nextChapter)) {
+              state.ttsChunkIndex = 0;
+              requestAnimationFrame(() => speakNextTTSChunk(token));
+              return;
+            }
+            requestAnimationFrame(() => speakNextTTSChunk(token));
+          });
+          return;
+        }
+
+        state.ttsPlaying = false;
+        state.ttsPaused = false;
+        state.ttsLoading = false;
+        document.getElementById('ttsStatusText').textContent = state.ttsContinuous ? '本书朗读完成' : '本章朗读完成';
+        document.getElementById('ttsProgressText').textContent = '100%';
+        document.getElementById('ttsProgressFill').style.width = '100%';
+        clearTTSHighlight();
+        updateTTSUI();
+        return;
+      }
+
+      cleanupTTSAudio();
+      const chunk = state.ttsChunks[state.ttsChunkIndex];
+      const chapter = state.currentBook.chapters[state.ttsChapterIndex];
+      const chapterLabel = `第${state.ttsChapterIndex + 1}/${state.currentBook.chapters.length}章`;
+      const percent = Math.round((chunk.start / Math.max(1, state.ttsTextLength)) * 100);
+      document.getElementById('ttsStatusText').textContent = `Azure 合成中 · ${chapterLabel} · ${chapter.title}`;
+      document.getElementById('ttsProgressText').textContent = `${percent}%`;
+      document.getElementById('ttsProgressFill').style.width = `${percent}%`;
+      state.ttsLoading = true;
+      state.ttsRequestController = new AbortController();
+      updateTTSUI();
+
+      try {
+        const payload = await requestAzureTTS(chunk.text, state.ttsRate, state.ttsRequestController.signal);
+        if (token !== state.ttsToken || !state.ttsPlaying) return;
+        state.ttsLoading = false;
+        state.ttsRequestController = null;
+        state.ttsWords = Array.isArray(payload.words) ? payload.words : [];
+        state.ttsAppliedRate = state.ttsRate;
+        const audio = getPersistentTTSAudio();
+        cleanupTTSAudioUrlOnly();
+        state.ttsAudioUrl = URL.createObjectURL(payload.audioBlob);
+        audio.src = state.ttsAudioUrl;
+        audio.playbackRate = 1;
+        audio.onplay = () => {
+          if (token === state.ttsToken && state.ttsPlaying) {
+            document.getElementById('ttsStatusText').textContent = `朗读中 · ${chapterLabel} · ${chapter.title}`;
+            // 立即高亮并翻到当前朗读段落所在页，无需等待首个 timeupdate
+            setTTSHighlight(chunk.start, chunk.end);
+            updateMediaSession();
+          }
+        };
+        audio.ontimeupdate = () => updateTTSPlaybackHighlight(chunk, audio);
+        audio.onended = () => {
+          if (token !== state.ttsToken || !state.ttsPlaying) return;
+          clearTTSHighlight();
+          state.ttsChunkIndex += 1;
+          cleanupTTSAudio();
+          speakNextTTSChunk(token);
+        };
+        audio.onerror = () => {
+          if (token !== state.ttsToken) return;
+          state.ttsPlaying = false;
+          state.ttsPaused = false;
+          state.ttsLoading = false;
+          document.getElementById('ttsStatusText').textContent = '音频播放失败，请检查网络或重新播放';
+          cleanupTTSAudio();
+          updateTTSUI();
+        };
+        if (!state.ttsPaused) {
+          try {
+            await audio.play();
+          } catch (playError) {
+            state.ttsPaused = true;
+            document.getElementById('ttsStatusText').textContent = '语音已生成，请再次点击继续播放';
+          }
+        }
+        updateTTSUI();
+      } catch (error) {
+        if (token !== state.ttsToken || error.name === 'AbortError') return;
+        state.ttsLoading = false;
+        state.ttsRequestController = null;
+        state.ttsPlaying = false;
+        state.ttsPaused = false;
+        document.getElementById('ttsStatusText').textContent = `朗读失败：${error.message || '请检查 Azure API 配置'}`;
+        updateTTSUI();
+      }
+    }
+
+    function cleanupTTSAudioUrlOnly() {
+      if (state.ttsAudioUrl) {
+        URL.revokeObjectURL(state.ttsAudioUrl);
+        state.ttsAudioUrl = null;
+      }
+    }
+
+    function cleanupTTSAudio() {
+      if (state.ttsAudio) {
+        state.ttsAudio.pause();
+        state.ttsAudio.onplay = null;
+        state.ttsAudio.onended = null;
+        state.ttsAudio.ontimeupdate = null;
+        state.ttsAudio.onerror = null;
+        state.ttsAudio.removeAttribute('src');
+        state.ttsAudio.load();
+      }
+      cleanupTTSAudioUrlOnly();
+    }
+
+    function getTTSRange(start, end) {
+      const index = state.ttsTextIndex;
+      if (!index || !index.map.length || end <= start) return null;
+      let safeStart = Math.max(0, Math.min(start, index.map.length - 1));
+      let safeEnd = Math.max(safeStart + 1, Math.min(end, index.map.length));
+
+      // 跳过由块级标签生成的虚拟换行符（node === null），确保能定位到真实 DOM 文本节点
+      while (safeStart < safeEnd && (!index.map[safeStart]?.node || !index.map[safeStart].node.isConnected)) {
+        safeStart++;
+      }
+      let lastIdx = safeEnd - 1;
+      while (lastIdx >= safeStart && (!index.map[lastIdx]?.node || !index.map[lastIdx].node.isConnected)) {
+        lastIdx--;
+      }
+      if (lastIdx < safeStart) return null;
+
+      const first = index.map[safeStart];
+      const last = index.map[lastIdx];
+      try {
+        const range = document.createRange();
+        range.setStart(first.node, first.offset);
+        range.setEnd(last.node, Math.min(last.offset + 1, (last.node.nodeValue || '').length));
+        return range;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function clearTTSHighlight() {
+      if (window.CSS?.highlights) window.CSS.highlights.delete('tts-active-word');
+      document.querySelectorAll('.tts-active-sentence').forEach(el => el.classList.remove('tts-active-sentence'));
+      state.ttsLastHighlightKey = '';
+      state.ttsCurrentStart = 0;
+      state.ttsCurrentEnd = 0;
+    }
+
+    function setTTSHighlight(start, end) {
+      const key = `${state.ttsChapterIndex}:${start}:${end}`;
+      if (key === state.ttsLastHighlightKey) return;
+      const range = getTTSRange(start, end);
+      if (!range) return;
+      clearTTSHighlight();
+      if (window.CSS?.highlights && window.Highlight) {
+        window.CSS.highlights.set('tts-active-word', new Highlight(range));
+      } else {
+        const node = range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : range.startContainer;
+        const block = node?.closest('p, h1, h2, h3, h4, blockquote, li, div') || node;
+        block?.classList.add('tts-active-sentence');
+      }
+      state.ttsLastHighlightKey = key;
+      state.ttsCurrentStart = start;
+      state.ttsCurrentEnd = end;
+      keepTTSRangeVisible(range);
+    }
+
+    function getPrimaryRangeRect(range) {
+      const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
+      const valid = rects.find(r => r.width > 0.5 || r.height > 0.5);
+      return valid || range.getBoundingClientRect();
+    }
+
+    function keepTTSRangeVisible(range) {
+      const rect = getPrimaryRangeRect(range);
+      if (!rect || (!rect.width && !rect.height)) return;
+      if (state.readMode === 'paginated') {
+        const viewport = document.getElementById('pageViewport');
+        const track = document.getElementById('pageColumnsTrack');
+        if (!viewport || !track) return;
+        const trackRect = track.getBoundingClientRect();
+        const step = viewport.clientWidth + 48;
+        if (step <= 48) return;
+        // 以 track 左边缘为基准计算真实列坐标，不受翻页动画 transform 影响
+        const relativeX = rect.left - trackRect.left;
+        const targetPage = Math.min(Math.max(0, Math.floor((Math.max(0, relativeX) + 2) / step)), state.totalPages - 1);
+        if (targetPage !== state.currentPage) {
+          state.currentPage = targetPage;
+          applyPageTransform();
+        }
+      } else {
+        const wrapper = document.getElementById('scrollModeWrapper');
+        const dock = document.getElementById('readerPromptDock');
+        if (!wrapper) return;
+        const bounds = wrapper.getBoundingClientRect();
+        const dockTop = dock ? dock.getBoundingClientRect().top : bounds.bottom - 120;
+        const topLimit = bounds.top + 64;
+        const bottomLimit = Math.min(bounds.bottom - 48, dockTop - 28);
+        if (rect.top < topLimit || rect.bottom > bottomLimit) {
+          wrapper.scrollTo({ top: Math.max(0, wrapper.scrollTop + rect.top - topLimit), behavior: 'smooth' });
+        }
+      }
+    }
+
+    function keepTTSOffsetVisible(charOffset) {
+      const range = getTTSRange(charOffset, charOffset + 1);
+      if (range) keepTTSRangeVisible(range);
+    }
+
+    function updateTTSPlaybackHighlight(chunk, audio) {
+      if (!audio || audio !== state.ttsAudio) return;
+      const timeMs = audio.currentTime * 1000;
+      const words = state.ttsWords || [];
+      let word = words.find(item => timeMs >= item.beginTime && timeMs < item.endTime);
+      const duration = audio.duration && Number.isFinite(audio.duration) ? audio.duration : 0;
+      const chunkProgress = duration > 0 ? Math.min(0.99, Math.max(0, audio.currentTime / duration)) : 0;
+
+      if (word) {
+        const globalStart = chunk.start + Math.max(0, word.beginIndex);
+        const globalEnd = chunk.start + Math.max(word.beginIndex + 1, word.endIndex);
+        setTTSHighlight(globalStart, globalEnd);
+      } else {
+        // 无逐字时间戳时高亮当前段落/语句，并按播放进度实时跟踪所在页（支持跨页长段落自动翻页）
+        setTTSHighlight(chunk.start, chunk.end);
+        const estOffset = chunk.start + Math.floor(chunkProgress * Math.max(1, chunk.end - chunk.start));
+        keepTTSOffsetVisible(estOffset);
+      }
+
+      const overallOffset = Math.min(state.ttsTextLength, chunk.start + chunkProgress * chunk.text.length);
+      const percent = Math.min(100, Math.floor(overallOffset / Math.max(1, state.ttsTextLength) * 100));
+      if (percent !== state.ttsLastProgressPercent) {
+        state.ttsLastProgressPercent = percent;
+        document.getElementById('ttsProgressText').textContent = `${percent}%`;
+        document.getElementById('ttsProgressFill').style.width = `${percent}%`;
+      }
+    }
+
+    function getCurrentReadingRatio() {
+      if (state.readMode === 'paginated') {
+        return state.totalPages > 1 ? state.currentPage / state.totalPages : 0;
+      }
+      const wrapper = document.getElementById('scrollModeWrapper');
+      const distance = wrapper ? Math.max(0, wrapper.scrollHeight - wrapper.clientHeight) : 0;
+      return distance > 0 ? Math.min(1, Math.max(0, wrapper.scrollTop / distance)) : 0;
+    }
+
+    function stopTTS(statusText = '朗读已停止') {
+      state.ttsToken += 1;
+      if (state.ttsRequestController) {
+        state.ttsRequestController.abort();
+        state.ttsRequestController = null;
+      }
+      cleanupTTSAudio();
+      state.ttsPlaying = false;
+      state.ttsPaused = false;
+      state.ttsLoading = false;
+      state.ttsChunks = [];
+      state.ttsChunkIndex = 0;
+      state.ttsWords = [];
+      clearTTSHighlight();
+      const statusEl = document.getElementById('ttsStatusText');
+      const progressTextEl = document.getElementById('ttsProgressText');
+      if (statusEl) statusEl.textContent = statusText;
+      if (progressTextEl) progressTextEl.textContent = '0%';
+      const fill = document.getElementById('ttsProgressFill');
+      if (fill) fill.style.width = '0%';
+      state.ttsLastProgressPercent = -1;
+      updateTTSUI();
+    }
+
+    function updateTTSUI() {
+      const playBtn = document.getElementById('ttsPlayBtn');
+      const playIcon = document.getElementById('ttsPlayIcon');
+      const playLabel = document.getElementById('ttsPlayLabel');
+      if (!playBtn || !playIcon || !playLabel) return;
+      if (state.ttsPlaying && !state.ttsPaused) {
+        playIcon.innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect>';
+        playLabel.textContent = '暂停';
+        playBtn.title = state.ttsLoading ? '暂停（当前语句合成中）' : '暂停朗读';
+      } else if (state.ttsPlaying && state.ttsPaused) {
+        playIcon.innerHTML = '<path d="M8 5.5v13l10-6.5z"></path>';
+        playLabel.textContent = '继续';
+        playBtn.title = '继续朗读';
+      } else {
+        playIcon.innerHTML = '<path d="M8 5.5v13l10-6.5z"></path>';
+        playLabel.textContent = '朗读';
+        playBtn.title = '朗读当前章节';
+      }
+      const stopBtn = document.getElementById('ttsStopBtn');
+      if (stopBtn) {
+        stopBtn.disabled = !state.ttsPlaying && !state.ttsPaused && !state.ttsLoading;
+        stopBtn.classList.toggle('opacity-40', stopBtn.disabled);
+      }
+    }
+
+    function getTocLevel(title) {
+      const t = String(title || '').trim();
+      if (/^(封面|图书信息|序言|前言|楔子|引言|导读|目录|后记|尾声)/.test(t)) return 0;
+      if (/^第[零一二三四五六七八九十百千万0-9]+章/.test(t) || /^Chapter\s+\d+/i.test(t)) return 0;
+      if (/^第[零一二三四五六七八九十百千万0-9]+节/.test(t)) return 1;
+      if (/^第[零一二三四五六七八九十百千万0-9]+小节/.test(t)) return 2;
+      const numeric = t.match(/^(\d+(?:\.\d+){0,5})(?:[.、\s]|$)/);
+      if (numeric) return Math.min(numeric[1].split('.').length - 1, 5);
+      if (/^[（(][一二三四五六七八九十\d]+[）)]/.test(t)) return 1;
+      if (/^[一二三四五六七八九十]+[、.]/.test(t)) return 0;
+      return 0;
+    }
+
+    function buildTocTree(chapters, keyword = '') {
+      const nodes = chapters.map((chap, idx) => ({ chap, idx, level: getTocLevel(chap.title), children: [] }));
+      const roots = [];
+      const stack = [];
+      nodes.forEach(node => {
+        while (stack.length && stack[stack.length - 1].level >= node.level) stack.pop();
+        if (stack.length && node.level > stack[stack.length - 1].level) {
+          stack[stack.length - 1].children.push(node);
+        } else {
+          roots.push(node);
+        }
+        stack.push(node);
+      });
+
+      const term = keyword.trim().toLowerCase();
+      if (!term) return roots;
+      const prune = node => {
+        const children = node.children.map(prune).filter(Boolean);
+        if (node.chap.title.toLowerCase().includes(term) || children.length) {
+          return { ...node, children, forceOpen: children.length > 0 };
+        }
+        return null;
+      };
+      return roots.map(prune).filter(Boolean);
+    }
+
+    function renderTocList(keyword = '') {
+      const tocContainer = document.getElementById('tocList');
+      if (!state.currentBook) {
+        tocContainer.innerHTML = '';
+        return;
+      }
+
+      const tree = buildTocTree(state.currentBook.chapters, keyword);
+      const renderNode = node => {
+        const { chap, idx, children } = node;
+        const active = idx === state.currentChapterIndex;
+        const hasChildren = children.length > 0;
+        const expanded = !!keyword.trim() || node.forceOpen || state.tocExpanded.has(idx);
+        const iconSvg = chap.isCover
+          ? `<svg class="w-3.5 h-3.5 flex-shrink-0 ${active ? 'text-gpt-accent' : 'opacity-50'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>`
+          : `<svg class="w-3.5 h-3.5 flex-shrink-0 ${active ? 'text-gpt-accent' : 'opacity-40'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>`;
+        const toggle = hasChildren
+          ? `<button type="button" aria-label="${expanded ? '折叠' : '展开'}${escapeHtml(chap.title)}" onclick="toggleTocNode(${idx}, event)" class="w-4 h-7 flex-shrink-0 inline-flex items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10 text-gray-400" aria-expanded="${expanded}"><svg class="w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>`
+          : `<span class="w-4 flex-shrink-0"></span>`;
+        return `<div class="toc-node">
+          <div class="w-full flex items-center rounded-lg transition-colors ${active ? 'bg-gpt-lightHover dark:bg-gpt-darkHover text-gray-900 dark:text-white font-semibold' : 'text-gray-600 dark:text-gray-400 hover:bg-gpt-lightHover/60 dark:hover:bg-gpt-darkHover/60'}" style="padding-left:${8 + Math.min(node.level, 4) * 12}px">
+            ${toggle}
+            <button type="button" onclick="selectChapter(${idx})" class="min-w-0 flex-1 text-left py-2 pr-2 text-xs flex items-center gap-2.5">
+              ${iconSvg}<span class="truncate">${escapeHtml(chap.title)}</span>
+            </button>
+          </div>
+          ${hasChildren && expanded ? `<div class="toc-children">${children.map(renderNode).join('')}</div>` : ''}
+        </div>`;
+      };
+      tocContainer.innerHTML = tree.map(renderNode).join('');
+    }
+
+    function toggleTocNode(index, event) {
+      if (event) event.stopPropagation();
+      if (state.tocExpanded.has(index)) state.tocExpanded.delete(index);
+      else state.tocExpanded.add(index);
+      renderTocList(document.getElementById('tocSearchInput')?.value || '');
+    }
+
+    function filterToc(val) {
+      renderTocList(val);
+    }
+
+    function renderBookshelfList() {
+      const container = document.getElementById('booksList');
+      container.innerHTML = state.bookshelf.map(book => {
+        const active = state.currentBook && state.currentBook.id === book.id;
+        return `
+          <div onclick="selectBookById('${book.id}')" class="p-2 rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors ${
+            active
+              ? 'bg-gpt-lightHover dark:bg-gpt-darkHover text-gray-900 dark:text-white'
+              : 'text-gray-600 dark:text-gray-400 hover:bg-gpt-lightHover/60 dark:hover:bg-gpt-darkHover/60'
+          }">
+            <img src="${book.coverUrl || ''}" alt="封面" class="w-9 h-12 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0 bg-gray-200 dark:bg-gpt-darkBg" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-medium truncate">${escapeHtml(book.title)}</div>
+              <div class="text-[11px] opacity-60 flex items-center justify-between mt-1">
+                <span class="truncate">${escapeHtml(book.author)}</span>
+                <span class="font-mono ml-1 flex-shrink-0">${book.chapters.length}章</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectBookById(id) {
+      const target = state.bookshelf.find(b => b.id === id);
+      if (target) {
+        loadBook(target);
+        switchSidebarTab('toc');
+        closeSidebarOnMobile();
+      }
+    }
+
+    function switchSidebarTab(tab) {
+      state.sidebarTab = tab;
+      const tocBtn = document.getElementById('tabTocBtn');
+      const booksBtn = document.getElementById('tabBooksBtn');
+      const tocList = document.getElementById('tocList');
+      const booksList = document.getElementById('booksList');
+      const searchWrap = document.getElementById('tocSearchWrap');
+
+      if (tab === 'toc') {
+        tocBtn.className = 'py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
+        booksBtn.className = 'py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
+        tocList.classList.remove('hidden');
+        searchWrap.classList.remove('hidden');
+        booksList.classList.add('hidden');
+      } else {
+        booksBtn.className = 'py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
+        tocBtn.className = 'py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
+        booksList.classList.remove('hidden');
+        tocList.classList.add('hidden');
+        searchWrap.classList.add('hidden');
+      }
+    }
+
+    function applySidebarUI() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const openBtn = document.getElementById('openSidebarBtn');
+      if (!sidebar || !openBtn) return;
+
+      if (isMobileViewport()) {
+        sidebar.classList.remove('md:-ml-[260px]', '-ml-[260px]');
+        if (state.sidebarOpen) {
+          sidebar.classList.remove('-translate-x-full');
+          sidebar.classList.add('translate-x-0');
+          if (backdrop) backdrop.classList.remove('hidden');
+        } else {
+          sidebar.classList.add('-translate-x-full');
+          sidebar.classList.remove('translate-x-0');
+          if (backdrop) backdrop.classList.add('hidden');
+        }
+        openBtn.classList.remove('hidden');
+      } else {
+        sidebar.classList.remove('-translate-x-full', 'translate-x-0');
+        if (backdrop) backdrop.classList.add('hidden');
+        if (state.sidebarOpen) {
+          sidebar.classList.remove('-ml-[260px]');
+          openBtn.classList.add('hidden');
+        } else {
+          sidebar.classList.add('-ml-[260px]');
+          openBtn.classList.remove('hidden');
+        }
+      }
+    }
+
+    function closeSidebarOnMobile() {
+      if (isMobileViewport() && state.sidebarOpen) {
+        state.sidebarOpen = false;
+        applySidebarUI();
+      }
+    }
+
+    function toggleSidebar() {
+      state.sidebarOpen = !state.sidebarOpen;
+      applySidebarUI();
+
+      if (state.readMode === 'paginated') {
+        setTimeout(() => recalculatePagination(true), 320);
+      } else {
+        setTimeout(() => updateScrollProgressBar(), 320);
+      }
+    }
+
+    function toggleTheme() {
+      const next = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      localStorage.setItem('chatreader_theme', theme);
+      const htmlEl = document.documentElement;
+      const themeMeta = document.getElementById('themeColorMeta');
+      const settingsThemeStatus = document.getElementById('settingsThemeStatus');
+      if (theme === 'dark') {
+        htmlEl.classList.add('dark');
+        if (themeMeta) themeMeta.setAttribute('content', '#212121');
+        if (settingsThemeStatus) settingsThemeStatus.textContent = '深色';
+      } else {
+        htmlEl.classList.remove('dark');
+        if (themeMeta) themeMeta.setAttribute('content', '#ffffff');
+        if (settingsThemeStatus) settingsThemeStatus.textContent = '浅色';
+      }
+    }
+
+    function setFontFamily(fontKey) {
+      state.fontFamily = fontKey;
+      localStorage.setItem('chatreader_font', fontKey);
+      updateFontButtonsUI();
+      renderCurrentChapter();
+    }
+
+    function getFontClass(fontKey) {
+      if (fontKey === 'serif') return 'font-serif-sc';
+      if (fontKey === 'hanchansong') return 'font-hanchansong-sc';
+      if (fontKey === 'kaiti') return 'font-kaiti-sc';
+      return 'font-sans-sc';
+    }
+
+    function updateFontButtonsUI() {
+      ['serif', 'hanchansong', 'kaiti', 'sans'].forEach(key => {
+        [document.getElementById(`fontBtn-${key}`), document.getElementById(`settingsFontBtn-${key}`)].forEach(btn => {
+          if (!btn) return;
+          if (key === state.fontFamily) {
+            btn.classList.add('bg-gpt-accent', 'text-white', 'font-medium', 'border-gpt-accent');
+            btn.classList.remove('text-gray-600', 'dark:text-gray-300');
+          } else {
+            btn.classList.remove('bg-gpt-accent', 'text-white', 'font-medium', 'border-gpt-accent');
+            btn.classList.add('text-gray-600', 'dark:text-gray-300');
+          }
+        });
+      });
+    }
+
+    function updateFontSizeLabelsUI() {
+      [document.getElementById('fontSizeLabel'), document.getElementById('settingsFontSizeLabel')].forEach(el => {
+        if (el) el.textContent = `${state.fontSize}px`;
+      });
+    }
+
+    function changeFontSize(delta) {
+      const nextSize = Math.min(32, Math.max(13, state.fontSize + delta));
+      if (nextSize === state.fontSize) return;
+      state.fontSize = nextSize;
+      localStorage.setItem('chatreader_fontsize', String(nextSize));
+      updateFontSizeLabelsUI();
+      renderCurrentChapter();
+    }
+
+    function setReadMode(mode) {
+      if (state.readMode === mode) return;
+      saveReadingProgress();
+      state.readMode = mode;
+      localStorage.setItem('chatreader_mode', mode);
+      updateModeButtonsUI();
+      updatePageProgressBar();
+      renderCurrentChapter();
+    }
+
+    function updateModeButtonsUI() {
+      ['scroll', 'paginated'].forEach(m => {
+        [document.getElementById(`modeBtn-${m}`), document.getElementById(`settingsModeBtn-${m}`)].forEach(btn => {
+          if (!btn) return;
+          if (m === state.readMode) {
+            btn.classList.add('bg-gpt-accent', 'text-white', 'font-medium');
+            btn.classList.remove('text-gray-600', 'dark:text-gray-300');
+          } else {
+            btn.classList.remove('bg-gpt-accent', 'text-white', 'font-medium');
+            btn.classList.add('text-gray-600', 'dark:text-gray-300');
+          }
+        });
+      });
+    }
+
+    function toggleChatStyle() {
+      state.chatBubbleStyle = !state.chatBubbleStyle;
+      localStorage.setItem('chatreader_bubble', String(state.chatBubbleStyle));
+      updateChatBubbleStatusUI();
+      if (state.readMode === 'scroll') {
+        renderCurrentChapter();
+      }
+    }
+
+    function updateChatBubbleStatusUI() {
+      const badges = [document.getElementById('chatBubbleStatus'), document.getElementById('settingsChatBubbleStatus')];
+      badges.forEach(badge => {
+        if (!badge) return;
+        const isSettings = badge.id === 'settingsChatBubbleStatus';
+        if (state.chatBubbleStyle) {
+          badge.textContent = '开启';
+          badge.className = isSettings
+            ? 'px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium'
+            : 'px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent font-medium';
+        } else {
+          badge.textContent = '纯文';
+          badge.className = isSettings
+            ? 'px-2.5 py-1 rounded-full bg-gray-200 dark:bg-gpt-darkHover text-gray-500 text-xs font-medium'
+            : 'px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gpt-darkHover text-gray-500';
+        }
+      });
+    }
+
+    function showLoading(msg) {
+      document.getElementById('loadingText').textContent = msg || '加载中...';
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
