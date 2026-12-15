@@ -81,14 +81,55 @@ Views.stats = {
           <div>
             <label>朗读引擎模式</label>
             <select id="setTtsMode">
-              <option value="smart">智能自然模式（真人单词原声 + 优选自然声线 · 推荐）</option>
-              <option value="ai">AI 超拟真神经语音（OpenAI / 兼容 API）</option>
+              <option value="smart">智能自然模式（真人单词原声 + 优选自然声线）</option>
+              <option value="azure">Azure 微软神经语音（超拟真英音/美音 · 支持双人对话）</option>
+              <option value="ai">OpenAI / 兼容神经网络语音 API</option>
               <option value="local">纯离线系统声线</option>
             </select>
           </div>
           <div>
             <label>句子朗读声线（按自然度排序）</label>
             <select id="setVoice"></select>
+          </div>
+        </div>
+
+        <div id="azureTtsBox" class="${st.ttsMode === 'azure' ? '' : 'hidden'} mt" style="padding:14px;border-radius:14px;background:var(--panel-2)">
+          <div class="small muted mb">填入 Azure Speech 服务的区域（Region）与密钥（Key），仅保存在本地浏览器，不经过任何第三方服务器。听力双人对话将自动匹配男女双音色。</div>
+          <div class="grid grid-3">
+            <div>
+              <label>服务区域 (Region)</label>
+              <input type="text" id="azRegion" list="azRegions" value="${esc(st.azureRegion || 'eastasia')}" placeholder="如 eastasia / eastus" />
+              <datalist id="azRegions">
+                <option value="eastasia">eastasia (香港)</option>
+                <option value="southeastasia">southeastasia (新加坡)</option>
+                <option value="japaneast">japaneast (日本东部)</option>
+                <option value="eastus">eastus (美国东部)</option>
+                <option value="eastus2">eastus2 (美国东部2)</option>
+                <option value="westus">westus (美国西部)</option>
+                <option value="westus2">westus2 (美国西部2)</option>
+                <option value="uksouth">uksouth (英国南部)</option>
+                <option value="westeurope">westeurope (西欧)</option>
+              </datalist>
+            </div>
+            <div>
+              <label>订阅密钥 (Key 1 / Key 2)</label>
+              <input type="password" id="azKey" value="${esc(st.azureKey || '')}" placeholder="输入 Azure Speech Key" style="width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--text)" />
+            </div>
+            <div>
+              <label>首选微软神经音色</label>
+              <select id="azVoice">
+                <option value="en-GB-SoniaNeural">Sonia · 英式女声（清晰自然 · 雅思推荐）</option>
+                <option value="en-GB-LibbyNeural">Libby · 英式女声（温暖亲切）</option>
+                <option value="en-GB-RyanNeural">Ryan · 英式男声（沉稳地道）</option>
+                <option value="en-GB-ThomasNeural">Thomas · 英式男声（学术感）</option>
+                <option value="en-US-JennyNeural">Jenny · 美式女声（通用自然）</option>
+                <option value="en-US-AriaNeural">Aria · 美式女声（表现力强）</option>
+                <option value="en-US-GuyNeural">Guy · 美式男声（新闻播音）</option>
+                <option value="en-US-AndrewMultilingualNeural">Andrew · 多语种神经男声</option>
+                <option value="en-AU-NatashaNeural">Natasha · 澳式女声（雅思听力常见）</option>
+                <option value="en-AU-WilliamNeural">William · 澳式男声</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -140,6 +181,7 @@ Views.stats = {
     el.querySelector('#setAcc').value = st.accent;
     el.querySelector('#setRate').value = String(st.rate);
     el.querySelector('#setTtsMode').value = st.ttsMode || 'smart';
+    el.querySelector('#azVoice').value = st.azureVoice || 'en-GB-SoniaNeural';
     el.querySelector('#aiVoice').value = st.aiTtsVoice || 'nova';
 
     function populateVoices() {
@@ -155,6 +197,7 @@ Views.stats = {
     if (window.speechSynthesis) setTimeout(populateVoices, 300);
 
     el.querySelector('#setTtsMode').onchange = e => {
+      el.querySelector('#azureTtsBox').classList.toggle('hidden', e.target.value !== 'azure');
       el.querySelector('#aiTtsBox').classList.toggle('hidden', e.target.value !== 'ai');
     };
 
@@ -163,6 +206,9 @@ Views.stats = {
       st.rate = Number(el.querySelector('#setRate').value);
       st.ttsMode = el.querySelector('#setTtsMode').value;
       st.voiceName = el.querySelector('#setVoice').value;
+      st.azureRegion = el.querySelector('#azRegion').value.trim() || 'eastasia';
+      st.azureKey = el.querySelector('#azKey').value.trim();
+      st.azureVoice = el.querySelector('#azVoice').value;
       st.aiTtsBase = el.querySelector('#aiBase').value.trim() || 'https://api.openai.com/v1';
       st.aiTtsKey = el.querySelector('#aiKey').value.trim();
       st.aiTtsModel = el.querySelector('#aiModel').value.trim() || 'tts-1';
@@ -184,10 +230,12 @@ Views.stats = {
     };
     el.querySelector('#testWord').onclick = () => {
       applyVoiceFields();
+      if (st.ttsMode === 'azure' && !st.azureKey) return Core.toast('请先填入 Azure 订阅密钥 (Key)');
       Core.TTS.speak('knowledge', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
     el.querySelector('#testVoice').onclick = () => {
       applyVoiceFields();
+      if (st.ttsMode === 'azure' && !st.azureKey) return Core.toast('请先填入 Azure 订阅密钥 (Key)');
       Core.TTS.speak('Welcome to IELTS Journey. Consistent daily practice is the most effective way to achieve Band 7.', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
     el.querySelector('#expBtn').onclick = () => {

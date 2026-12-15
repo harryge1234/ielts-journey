@@ -2,7 +2,7 @@
 (function () {
   const KEY = 'ielts-journey-v1';
   const DEFAULT = () => ({
-    settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60, ttsMode: 'smart', voiceName: '', aiTtsBase: 'https://api.openai.com/v1', aiTtsKey: '', aiTtsModel: 'tts-1', aiTtsVoice: 'nova' },
+    settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60, ttsMode: 'smart', voiceName: '', azureKey: '', azureRegion: 'eastasia', azureVoice: 'en-GB-SoniaNeural', aiTtsBase: 'https://api.openai.com/v1', aiTtsKey: '', aiTtsModel: 'tts-1', aiTtsVoice: 'nova' },
     vocab: {}, customWords: [], grammar: {}, reading: {},
     listening: { dict: {}, passages: {} },
     writing: { drafts: {}, basics: {}, history: [] },
@@ -147,6 +147,50 @@
   function isSingleWord(t) {
     return /^[A-Za-z][A-Za-z'-]{0,28}$/.test(String(t || '').trim());
   }
+  function xmlEsc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+  async function speakAzureTts(text, opts, token) {
+    const st = state.settings;
+    const region = (st.azureRegion || 'eastasia').trim();
+    const primary = st.azureVoice || 'en-GB-SoniaNeural';
+    const langMatch = primary.match(/^([a-z]{2}-[A-Z]{2})/);
+    const lang = langMatch ? langMatch[1] : (opts.accent || st.accent || 'en-GB');
+    const pools = {
+      'en-GB': ['en-GB-SoniaNeural', 'en-GB-RyanNeural', 'en-GB-LibbyNeural', 'en-GB-ThomasNeural'],
+      'en-US': ['en-US-JennyNeural', 'en-US-GuyNeural', 'en-US-AriaNeural', 'en-US-AndrewMultilingualNeural'],
+      'en-AU': ['en-AU-NatashaNeural', 'en-AU-WilliamNeural']
+    };
+    const pool = [primary, ...(pools[lang] || pools['en-GB']).filter(v => v !== primary)];
+    const voice = pool[(opts.voiceIdx || 0) % pool.length];
+    const rate = opts.rate || st.rate || 0.95;
+    const pct = Math.max(-50, Math.min(80, Math.round((rate - 1) * 100)));
+    const rateStr = (pct >= 0 ? '+' : '') + pct + '%';
+    const key = `azure|${region}|${voice}|${rateStr}|${text}`;
+    let blobUrl = aiCache.get(key);
+    if (!blobUrl) {
+      const endpoint = /^https?:\/\//i.test(region)
+        ? region
+        : `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
+      const ssml = `<speak version="1.0" xml:lang="${lang}"><voice xml:lang="${lang}" name="${voice}"><prosody rate="${rateStr}">${xmlEsc(text)}</prosody></voice></speak>`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': st.azureKey.trim(),
+          'Content-Type': 'application/ssml+xml',
+          'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3'
+        },
+        body: ssml
+      });
+      if (!res.ok) throw new Error('azure_tts_' + res.status);
+      const blob = await res.blob();
+      blobUrl = URL.createObjectURL(blob);
+      if (aiCache.size > 100) { const first = aiCache.keys().next().value; URL.revokeObjectURL(aiCache.get(first)); aiCache.delete(first); }
+      aiCache.set(key, blobUrl);
+    }
+    if (token !== TTS._token) return;
+    await playAudioUrl(blobUrl, 1, token);
+  }
   async function speakAiTts(text, opts, token) {
     const st = state.settings;
     const base = (st.aiTtsBase || 'https://api.openai.com/v1').replace(/\/+$/, '');
@@ -207,6 +251,11 @@
       const accent = opts.accent || st.accent || 'en-GB';
       const rate = opts.rate || st.rate || 0.9;
 
+      // 0. Azure Cognitive Services Neural TTS
+      if (mode === 'azure' && st.azureKey) {
+        try { await speakAzureTts(clean, Object.assign({}, opts, { rate }), token); return; }
+        catch (e) { console.warn('Azure TTS fallback:', e); toast('Azure 语音调用失败 (' + e.message.replace('azure_tts_', '') + ')，请检查区域与 Key'); }
+      }
       // 1. AI Neural TTS (OpenAI / compatible)
       if (mode === 'ai' && st.aiTtsKey) {
         try { await speakAiTts(clean, Object.assign({}, opts, { rate }), token); return; }
