@@ -68,6 +68,7 @@ function renderGrammarLesson(el, id) {
   if (g.quiz && g.quiz.length) {
     renderQuiz(el.querySelector('#gQuiz'), g.quiz.map(q => Object.assign({ type: 'mcq' }, q)), {
       mistakeType: 'grammar', ref: g.id, refTitle: g.title,
+      nextStepKey: 'grammar', completedLabel: `Step 4 · 语法《${g.title}》已完成`,
       onSubmit(correct, total) {
         const rate = correct / total;
         const prevRec = Store.state.grammar[g.id] || { best: 0, tries: 0 };

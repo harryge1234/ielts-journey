@@ -149,6 +149,7 @@ function renderPart1(el) {
               </div>`).join('')}
           </div>
           <div id="recBox" class="mt"></div>
+          <div id="spNext"></div>
           ${item.sample ? `
           <details class="mt">
             <summary>${Core.icon('star', 15)} 参考回答（Band 7+）</summary>
@@ -164,10 +165,12 @@ function renderPart1(el) {
     el.querySelectorAll('[data-spk]').forEach(b => b.onclick = () => TTS.speak(b.dataset.spk));
     el.querySelector('#markP1').onclick = () => {
       Store.state.speaking.practiced[key] = Core.today();
-      Core.markDone('speaking'); Store.save(); Core.toast('已标记练习完成！'); draw();
+      Core.markDone('speaking'); Store.save(); Core.toast('已标记练习完成！');
+      el.querySelector('#spNext').innerHTML = Core.nextStepBanner('speaking', 'Step 8 · 口语 Part 1 已完成');
     };
     recCleanup = mountRecorder(el.querySelector('#recBox'), () => {
       Store.state.speaking.practiced[key] = Core.today(); Store.save();
+      el.querySelector('#spNext').innerHTML = Core.nextStepBanner('speaking', 'Step 8 · 口语录音已完成');
     });
   }
   draw();
@@ -227,6 +230,7 @@ function renderPart2(el, cardId) {
           </div>
 
           <div id="recBox" class="mt"></div>
+          <div id="spNext"></div>
 
           <details class="mt">
             <summary>${Core.icon('star', 15)} 查看 Band 7+ 高分示范与亮点词汇</summary>
@@ -260,10 +264,12 @@ function renderPart2(el, cardId) {
     el.querySelector('#playSample').onclick = () => TTS.speak(item.sample);
     el.querySelectorAll('[data-spk]').forEach(b => b.onclick = () => TTS.speak(b.dataset.spk));
     el.querySelector('#markP2').onclick = () => {
-      Store.state.speaking.practiced[key] = Core.today(); Core.markDone('speaking'); Store.save(); Core.toast('已标记练习完成！'); draw();
+      Store.state.speaking.practiced[key] = Core.today(); Core.markDone('speaking'); Store.save(); Core.toast('已标记练习完成！');
+      el.querySelector('#spNext').innerHTML = Core.nextStepBanner('speaking', 'Step 8 · 口语 Part 2 已完成');
     };
     recCleanup = mountRecorder(el.querySelector('#recBox'), () => {
       Store.state.speaking.practiced[key] = Core.today(); Store.save();
+      el.querySelector('#spNext').innerHTML = Core.nextStepBanner('speaking', 'Step 8 · 口语录音已完成');
     });
   }
   draw();
@@ -300,7 +306,8 @@ function renderPron(el) {
   const list = SPEAKING.pronunciation || [];
   el.innerHTML = `
     ${spkTabs('pron')}
-    <div class="card mb"><p class="muted small">针对中国学习者最常见的 10 个发音难点，点击单词或例句听标准发音并大声跟读！</p></div>
+    <div class="card mb row between"><p class="muted small" style="margin:0">针对中国学习者最常见的 10 个发音难点，点击单词或例句听标准发音并大声跟读！</p><button class="btn small" id="donePron">${Core.icon('check-circle', 14)} 完成今日发音跟读</button></div>
+    <div id="pronNext" class="mb"></div>
     <div class="grid grid-2">
       ${list.map(p => `
         <div class="card">
@@ -314,6 +321,10 @@ function renderPron(el) {
     </div>
   `;
   el.onclick = e => { const s = e.target.closest('[data-spk]'); if (s) { TTS.speak(s.dataset.spk, { rate: 0.85 }); Core.markDone('speaking'); } };
+  el.querySelector('#donePron').onclick = () => {
+    Core.markDone('speaking'); Core.toast('已完成今日发音跟读！');
+    el.querySelector('#pronNext').innerHTML = Core.nextStepBanner('speaking', 'Step 8 · 发音纠错跟读已完成');
+  };
   return () => TTS.stop();
 }
 

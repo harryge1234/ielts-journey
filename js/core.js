@@ -199,7 +199,7 @@
         body = `<div class="tfng">${opts2.map(o => `<button class="opt" data-q="${i}" data-v="${o}">${o}</button>`).join('')}</div>`;
       } else body = `<input type="text" class="fill-input" data-q="${i}" placeholder="输入答案" autocomplete="off" spellcheck="false" />`;
       return `<div class="q" data-qi="${i}"><div class="q-title">${opts.numberOffset ? '' : ''}${i + 1}. ${esc(qq.q)}</div>${body}<div class="res"></div></div>`;
-    }).join('') + `<div class="row mt"><button class="btn lg" data-submit>提交答案</button><span class="muted small" data-progress></span></div><div data-score class="mt"></div>`;
+    }).join('') + `<div class="sticky-submit" data-bar><span class="small muted" data-progress></span><button class="btn lg" data-submit>${icon('check-circle', 15)} 提交答卷</button></div><div data-score class="mt"></div><div data-next-step></div>`;
 
     container.addEventListener('click', e => {
       const b = e.target.closest('.opt'); if (!b || container.dataset.done) return;
@@ -237,9 +237,14 @@
       });
       const pct = Math.round(correct / questions.length * 100);
       $('[data-score]', container).innerHTML = `<div class="score-banner ${pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'bad'}">${icon(pct >= 80 ? 'award' : pct >= 60 ? 'trending-up' : 'bookmark', 18)} 得分 ${correct} / ${questions.length}（${pct}%）${pct >= 80 ? ' · 表现出色！' : pct >= 60 ? ' · 继续加油' : ' · 建议复习后重做'}</div>`;
-      $('[data-submit]', container).disabled = true;
+      const bar = $('[data-bar]', container);
+      if (bar) bar.classList.add('hidden');
       const a = act(); a.quiz++; a.correct += correct; a.total += questions.length; Store.save();
       opts.onSubmit && opts.onSubmit(correct, questions.length, results);
+      if (opts.nextStepKey) {
+        const ns = $('[data-next-step]', container);
+        if (ns) ns.innerHTML = nextStepBanner(opts.nextStepKey, opts.completedLabel);
+      }
       $('[data-score]', container).scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
   }
@@ -287,7 +292,8 @@
     'settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
     'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
-    'trash': '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
+    'trash': '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    'arrow-right': '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>'
   };
   function icon(name, size = 15) {
     const body = ICONS[name] || ICONS.sparkles;
@@ -303,6 +309,127 @@
   function markDone(mod) { const a = act(); a.mods = a.mods || {}; a.mods[mod] = (a.mods[mod] || 0) + 1; Store.save(); }
   function doneToday(mod) { const a = state.activity[today()]; return !!(a && a.mods && a.mods[mod]); }
 
-  window.Core = { icon, markDone, doneToday, Store, today, dayNum, act, log, streak, esc, $, $$, shuffle, LEVELS, levelBadge, norm, fmtTime, wordCount, toast, modal, TTS, speakLines, SRS, Words, addMistake, renderQuiz, bandFromPct };
+  /* ---------- unified step-by-step daily learning plan ---------- */
+  function dailySteps() {
+    const st = state.settings;
+    const lvl = st.stage || 1;
+    const a = act();
+    const due = SRS.dueIds().length;
+    const newLeft = Math.max(0, st.newPerDay - (a.words || 0));
+    const grammarList = window.GRAMMAR || [];
+    const readingList = window.READING || [];
+    const dictSets = (window.LISTENING && window.LISTENING.dictation) || [];
+    const passages = (window.LISTENING && window.LISTENING.passages) || [];
+
+    const nextGrammar = grammarList.find(g => g.level === lvl && !(state.grammar[g.id] && state.grammar[g.id].best >= 0.8))
+      || grammarList.find(g => !(state.grammar[g.id] && state.grammar[g.id].best >= 0.8))
+      || grammarList[0];
+    const nextReading = readingList.find(r => r.level === lvl && !state.reading[r.id])
+      || readingList.find(r => !state.reading[r.id])
+      || readingList[0];
+    const nextDict = dictSets.find(d => d.level === lvl && !state.listening.dict[d.id]) || dictSets[0];
+    const nextPassage = passages.find(p => p.level === lvl && !state.listening.passages[p.id]) || passages[0];
+
+    const steps = [
+      {
+        key: 'vocab_review', num: 1, ico: 'repeat', title: '复习到期单词',
+        desc: due > 0 ? `今日有 ${due} 个到期词需间隔重复巩固` : '今日没有到期单词，可直接进入下一步',
+        est: due > 0 ? `${Math.max(3, Math.ceil(due / 3))} 分钟` : '0 分钟',
+        done: due === 0, href: '#/vocab/review', cta: due > 0 ? `复习 ${due} 个单词` : '查看复习'
+      },
+      {
+        key: 'vocab_learn', num: 2, ico: 'cards', title: `学习新词 (L${lvl})`,
+        desc: newLeft > 0 ? `今日目标 ${st.newPerDay} 词，还剩 ${newLeft} 词` : `已完成今日 ${a.words || 0} 个新词`,
+        est: '15 分钟', done: newLeft === 0 || doneToday('vocab_learn'),
+        href: `#/vocab/learn/${lvl}`, cta: newLeft > 0 ? `学 ${newLeft} 个新词` : '继续学新词'
+      },
+      {
+        key: 'vocab_quiz', num: 3, ico: 'file-text', title: `词汇速测 (L${lvl})`,
+        desc: '12 题选择题检验记忆效果，答错自动收进错题本',
+        est: '5 分钟', done: doneToday('vocab_quiz'),
+        href: `#/vocab/quiz/${lvl}`, cta: '开始词汇测试'
+      },
+      {
+        key: 'grammar', num: 4, ico: 'book', title: nextGrammar ? `语法：${nextGrammar.title}` : '语法系统课',
+        desc: nextGrammar ? (nextGrammar.summary || '精讲规则并完成 8 题测验') : '巩固核心语法体系',
+        est: '15 分钟', done: doneToday('grammar'),
+        href: nextGrammar ? `#/grammar/${nextGrammar.id}` : '#/grammar', cta: '去学语法'
+      },
+      {
+        key: 'listening', num: 5, ico: 'headphones',
+        title: (lvl <= 2 && nextDict) ? `听写：${nextDict.title}` : (nextPassage ? `听力：${nextPassage.title}` : '听力训练'),
+        desc: lvl <= 2 ? '逐句精听听写，实时逐词核对拼写' : '雅思风格听力模拟 + 原文精听',
+        est: '15 分钟', done: doneToday('listening'),
+        href: (lvl <= 2 && nextDict) ? `#/listening/dict/${nextDict.id}` : (nextPassage ? `#/listening/passage/${nextPassage.id}` : '#/listening'),
+        cta: '开始听力'
+      },
+      {
+        key: 'reading', num: 6, ico: 'book-open', title: nextReading ? `阅读：${nextReading.title}` : '精读阅读',
+        desc: nextReading ? `约 ${nextReading.wordCount || ''} 词 · ${nextReading.questions.length} 题（支持点击查词）` : '分级原创阅读精练',
+        est: '20 分钟', done: doneToday('reading'),
+        href: nextReading ? `#/reading/${nextReading.id}` : '#/reading', cta: '开始阅读'
+      },
+      {
+        key: 'writing', num: 7, ico: 'edit', title: lvl <= 2 ? '造句翻译练习' : '雅思写作训练',
+        desc: lvl <= 2 ? '完成 1 组 10 句中译英，打牢句子正确率' : '完成 1 篇大小作文草稿并对照 Band 7.5+ 范文',
+        est: '15 分钟', done: doneToday('writing'),
+        href: lvl <= 2 ? '#/writing/basics' : '#/writing', cta: '去练写作'
+      },
+      {
+        key: 'speaking', num: 8, ico: 'mic', title: lvl === 1 ? '发音纠错跟读' : lvl === 2 ? '口语 Part 1 问答' : '口语 Part 2 话题卡',
+        desc: '大声开口跟读或麦克风录音回听',
+        est: '10 分钟', done: doneToday('speaking'),
+        href: lvl === 1 ? '#/speaking/pron' : lvl === 2 ? '#/speaking/p1' : '#/speaking/p2', cta: '开口练习'
+      }
+    ];
+    return steps;
+  }
+
+  function nextDailyStep(afterKey) {
+    const steps = dailySteps();
+    const idx = afterKey ? steps.findIndex(s => s.key === afterKey) : -1;
+    if (idx !== -1) {
+      for (let i = idx + 1; i < steps.length; i++) if (!steps[i].done) return steps[i];
+    }
+    return steps.find(s => !s.done) || null;
+  }
+
+  function nextStepBanner(completedKey, completedLabel) {
+    const steps = dailySteps();
+    const doneCnt = steps.filter(s => s.done).length;
+    const next = nextDailyStep(completedKey);
+    if (!next) {
+      return `
+        <div class="next-banner done mt">
+          <div class="row between">
+            <div>
+              <span class="badge ok">今日进度 ${doneCnt}/${steps.length}</span>
+              <h3 style="margin:6px 0 2px">${icon('award', 17)} 太棒了！今日全部学习步骤已完成</h3>
+              <div class="small muted">保持每天稳定打卡，离雅思 7.0 又近了一步。</div>
+            </div>
+            <a class="btn" href="#/home">返回今日概览 ${icon('arrow-right', 14)}</a>
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="next-banner mt">
+        <div class="row between">
+          <div>
+            <div class="row" style="gap:6px">
+              <span class="badge ok">${icon('check', 12)} ${esc(completedLabel || '当前步骤已完成')}</span>
+              <span class="badge">今日进度 ${doneCnt}/${steps.length}</span>
+            </div>
+            <h3 style="margin:8px 0 3px">下一步 · Step ${next.num}：${esc(next.title)}</h3>
+            <div class="small muted">${esc(next.desc)}（约 ${esc(next.est)}）</div>
+          </div>
+          <div class="row">
+            <a class="btn lg" href="${next.href}">前往 Step ${next.num}：${esc(next.cta)} ${icon('arrow-right', 15)}</a>
+            <a class="btn ghost small" href="#/home">回概览</a>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  window.Core = { icon, dailySteps, nextDailyStep, nextStepBanner, markDone, doneToday, Store, today, dayNum, act, log, streak, esc, $, $$, shuffle, LEVELS, levelBadge, norm, fmtTime, wordCount, toast, modal, TTS, speakLines, SRS, Words, addMistake, renderQuiz, bandFromPct };
   window.Views = {};
 })();

@@ -90,7 +90,9 @@ function renderSession(el, mode, level) {
     queue = Words.all().filter(w => w.level === level && SRS.isNew(w.id)).slice(0, newLimit);
   }
   if (!queue.length) {
-    el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('award', 26)}</div><h3>${mode === 'review' ? '今日没有到期需要复习的单词！' : `Level ${level} 的新词已经全部学完了！`}</h3><div class="row mt" style="justify-content:center"><a class="btn" href="#/vocab">返回词汇中心</a></div></div>`;
+    const key = mode === 'review' ? 'vocab_review' : 'vocab_learn';
+    Core.markDone(key);
+    el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('award', 26)}</div><h3>${mode === 'review' ? '今日没有到期需要复习的单词！' : `Level ${level} 的新词已经全部学完了！`}</h3><div class="row mt" style="justify-content:center"><a class="btn ghost" href="#/vocab">返回词汇中心</a></div></div>${Core.nextStepBanner(key, mode === 'review' ? 'Step 1 单词复习已完成' : 'Step 2 新词学习已完成')}`;
     return;
   }
 
@@ -99,8 +101,10 @@ function renderSession(el, mode, level) {
 
   function draw() {
     if (idx >= queue.length) {
+      const key = mode === 'review' ? 'vocab_review' : 'vocab_learn';
       Core.markDone('vocab');
-      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('award', 26)}</div><h2>本轮学习完成！</h2><p class="muted">共完成 ${done} 次卡片记忆，明天继续巩固。</p><div class="row mt" style="justify-content:center"><a class="btn" href="#/vocab">返回词汇中心</a><a class="btn secondary" href="#/vocab/quiz/${level || S.settings.stage}">做个小测验</a></div></div>`;
+      Core.markDone(key);
+      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('award', 26)}</div><h2>本轮学习完成！</h2><p class="muted">共完成 ${done} 次卡片记忆，明天继续巩固。</p><div class="row mt" style="justify-content:center"><a class="btn ghost" href="#/vocab">返回词汇中心</a></div></div>${Core.nextStepBanner(key, mode === 'review' ? 'Step 1 单词复习已完成' : 'Step 2 新词学习已完成')}`;
       return;
     }
     const w = queue[idx];
@@ -182,7 +186,8 @@ function renderSpell(el, level) {
   function draw() {
     if (i >= list.length) {
       Core.markDone('vocab');
-      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('keyboard', 26)}</div><h2>拼写训练完成！</h2><p>答对 ${okCount} / ${list.length} 题</p><div class="row mt" style="justify-content:center"><a class="btn" href="#/vocab/spell/${level}">再来一组</a><a class="btn ghost" href="#/vocab">返回</a></div></div>`;
+      Core.markDone('vocab_quiz');
+      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('keyboard', 26)}</div><h2>拼写训练完成！</h2><p>答对 ${okCount} / ${list.length} 题</p><div class="row mt" style="justify-content:center"><a class="btn secondary" href="#/vocab/spell/${level}">再来一组</a><a class="btn ghost" href="#/vocab">返回词汇中心</a></div></div>${Core.nextStepBanner('vocab_quiz', '听音拼写训练已完成')}`;
       return;
     }
     const w = list[i];
@@ -196,27 +201,38 @@ function renderSpell(el, level) {
           <button class="btn ghost small" id="hintBtn">${Core.icon('bulb')} 提示首字母</button>
         </div>
         <div style="max-width:340px;margin:0 auto">
-          <input type="text" id="spellIn" placeholder="输入英文单词后按回车" autocomplete="off" spellcheck="false" style="text-align:center;font-size:1.2rem" />
+          <input type="text" id="spellIn" placeholder="输入英文单词" autocomplete="off" spellcheck="false" style="text-align:center;font-size:1.2rem" />
+        </div>
+        <div class="row mt" style="justify-content:center">
+          <button class="btn lg" id="submitSpell">${Core.icon('check-circle', 15)} 提交答案</button>
+          <button class="btn secondary lg hidden" id="nextSpell">下一题 ${Core.icon('arrow-right', 14)}</button>
         </div>
         <div id="fb" class="mt"></div>
       </div>
     `;
     const inp = el.querySelector('#spellIn'), fb = el.querySelector('#fb');
+    const subBtn = el.querySelector('#submitSpell'), nextBtn = el.querySelector('#nextSpell');
     inp.focus(); TTS.speak(w.word);
     el.querySelector('#playBtn').onclick = () => { TTS.speak(w.word); inp.focus(); };
     el.querySelector('#hintBtn').onclick = () => { fb.innerHTML = `<span class="muted">提示：${esc(w.word[0])}${'_'.repeat(Math.max(1, w.word.length - 1))}（共 ${w.word.length} 字母）</span>`; inp.focus(); };
     let checked = false;
-    inp.onkeydown = e => {
-      if (e.key !== 'Enter') return;
+    function submitOne() {
       if (checked) { i++; draw(); return; }
       checked = true;
+      inp.disabled = true;
+      subBtn.classList.add('hidden');
+      nextBtn.classList.remove('hidden');
       const right = norm(inp.value) === norm(w.word);
-      if (right) { okCount++; fb.innerHTML = `<div class="score-banner good">${Core.icon('check-circle')} 拼写正确！<b>${esc(w.word)}</b> ${esc(w.phonetic || '')}</div><div class="small muted mt">按 Enter 下一题</div>`; }
+      if (right) { okCount++; fb.innerHTML = `<div class="score-banner good">${Core.icon('check-circle')} 拼写正确！<b>${esc(w.word)}</b> ${esc(w.phonetic || '')}</div>`; }
       else {
         Core.addMistake({ type: 'vocab', ref: w.id, refTitle: w.word, q: `拼写：${w.cn}`, your: inp.value || '(空)', correct: w.word, explain: `${w.phonetic || ''} ${w.example || ''}` });
-        fb.innerHTML = `<div class="score-banner bad">${Core.icon('x-circle')} 正确答案：<b>${esc(w.word)}</b> ${esc(w.phonetic || '')}</div><div class="small muted mt">${esc(w.example || '')}<br>按 Enter 下一题</div>`;
+        fb.innerHTML = `<div class="score-banner bad">${Core.icon('x-circle')} 正确答案：<b>${esc(w.word)}</b> ${esc(w.phonetic || '')}</div><div class="small muted mt">${esc(w.example || '')}</div>`;
       }
-    };
+      nextBtn.focus();
+    }
+    subBtn.onclick = submitOne;
+    nextBtn.onclick = () => { i++; draw(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitOne(); } };
   }
   draw();
 }
@@ -231,7 +247,11 @@ function renderVocabQuiz(el, level) {
     return { type: 'mcq', q: `${w.word}  ${w.phonetic || ''}  (${w.pos || ''})`, options: opts, answer: opts.indexOf(w.cn), explain: `${w.cn}｜例句：${w.example} (${w.exampleCn})` };
   });
   el.innerHTML = `<div class="row mb"><a class="btn ghost small" href="#/vocab">← 返回词汇中心</a></div><div class="card"><h2>${Core.icon('file-text', 18)} Level ${level} 词汇速测（${qs.length} 题）</h2><div id="vq" class="mt"></div></div>`;
-  renderQuiz(el.querySelector('#vq'), qs, { mistakeType: 'vocab', ref: 'L' + level, refTitle: `Level ${level} 词汇测验`, onSubmit() { Core.markDone('vocab'); } });
+  renderQuiz(el.querySelector('#vq'), qs, {
+    mistakeType: 'vocab', ref: 'L' + level, refTitle: `Level ${level} 词汇测验`,
+    nextStepKey: 'vocab_quiz', completedLabel: `Step 3 · Level ${level} 词汇速测已完成`,
+    onSubmit() { Core.markDone('vocab'); Core.markDone('vocab_quiz'); }
+  });
 }
 
 function renderList(el, initLevel) {

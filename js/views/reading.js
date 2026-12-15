@@ -141,6 +141,7 @@ function renderReadingPassage(el, id) {
 
   renderQuiz(el.querySelector('#rQuiz'), r.questions, {
     mistakeType: 'reading', ref: r.id, refTitle: r.title,
+    nextStepKey: 'reading', completedLabel: `Step 6 · 阅读《${r.title}》已完成`,
     onSubmit(correct, total) {
       if (timerInt) { clearInterval(timerInt); timerInt = null; }
       const rate = correct / total;

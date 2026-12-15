@@ -80,7 +80,7 @@ function renderDictation(el, id) {
       const prev = Store.state.listening.dict[set.id] || { best: 0, tries: 0 };
       Store.state.listening.dict[set.id] = { best: Math.max(prev.best, avg), tries: prev.tries + 1, last: Core.today() };
       Core.markDone('listening'); Store.save();
-      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('headphones', 26)}</div><h2>听写完成！</h2><p>平均词准确率：<b>${Math.round(avg * 100)}%</b></p><div class="row mt" style="justify-content:center"><a class="btn" href="#/listening/dict/${set.id}">再听一遍</a><a class="btn ghost" href="#/listening">返回听力目录</a></div></div>`;
+      el.innerHTML = `<div class="card empty"><div class="big">${Core.icon('headphones', 26)}</div><h2>听写完成！</h2><p>平均词准确率：<b>${Math.round(avg * 100)}%</b></p><div class="row mt" style="justify-content:center"><a class="btn secondary" href="#/listening/dict/${set.id}">再听一遍</a><a class="btn ghost" href="#/listening">返回听力目录</a></div></div>${Core.nextStepBanner('listening', `Step 5 · 听写《${set.title}》已完成`)}`;
       return;
     }
     const item = set.sentences[idx];
@@ -218,6 +218,7 @@ function renderListeningPassage(el, id) {
 
   renderQuiz(el.querySelector('#lQuiz'), p.questions, {
     mistakeType: 'listening', ref: p.id, refTitle: p.title,
+    nextStepKey: 'listening', completedLabel: `Step 5 · 听力《${p.title}》已完成`,
     onSubmit(correct, total) {
       const pct = Math.round(correct / total * 100);
       const prev = Store.state.listening.passages[p.id] || { best: 0, tries: 0 };

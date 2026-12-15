@@ -92,6 +92,7 @@ function renderWritingEditor(el, id) {
           <button class="btn ghost small" id="clearEssay">清空</button>
           <span class="muted tiny" id="saveTip"></span>
         </div>
+        <div id="wNext"></div>
       </div>
 
       <div class="stack">
@@ -133,6 +134,7 @@ function renderWritingEditor(el, id) {
     updateWC();
     Core.markDone('writing');
     Core.toast('作文已保存并完成今日写作打卡！');
+    el.querySelector('#wNext').innerHTML = Core.nextStepBanner('writing', 'Step 7 · 今日写作打卡已完成');
   };
   el.querySelector('#clearEssay').onclick = () => { if (confirm('确定清空当前草稿？')) { inp.value = ''; updateWC(); } };
   el.querySelector('#wTimerBtn').onclick = function () {
@@ -175,12 +177,14 @@ function renderWritingBasics(el, setId) {
           </details>
         </div>`).join('')}
       <button class="btn mt" id="doneBasics">${Core.icon('check-circle')} 完成本组翻译练习</button>
+      <div id="wbNext"></div>
     </div>
   `;
   el.onclick = e => { const s = e.target.closest('[data-spk]'); if (s) TTS.speak(s.dataset.spk); };
   el.querySelector('#doneBasics').onclick = () => {
     Store.state.writing.basics[cur.id] = Core.today();
     Core.markDone('writing'); Store.save(); Core.toast('已完成本组翻译练习！');
+    el.querySelector('#wbNext').innerHTML = Core.nextStepBanner('writing', `Step 7 · 翻译《${cur.title}》已完成`);
   };
 }
 

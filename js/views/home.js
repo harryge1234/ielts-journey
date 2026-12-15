@@ -39,23 +39,18 @@ Views.home = {
     const overallPct = Math.round(skills.reduce((s, x) => s + x.pct, 0) / skills.length);
     const underTarget = skills.filter(x => x.pct < 75).length;
 
-    // Daily tasks
-    const nextGrammar = GRAMMAR.find(g => g.level === lvl && !(S.grammar[g.id] && S.grammar[g.id].best >= 0.8)) || GRAMMAR.find(g => !(S.grammar[g.id] && S.grammar[g.id].best >= 0.8));
-    const nextReading = READING.find(r => r.level === lvl && !S.reading[r.id]) || READING.find(r => !S.reading[r.id]) || READING[0];
-    const nextDict = dictSets.find(d => d.level === lvl && !S.listening.dict[d.id]) || dictSets[0];
-    const nextPassage = (LISTENING.passages || []).find(p => p.level === lvl && !S.listening.passages[p.id]) || (LISTENING.passages || [])[0];
-    const newLeft = Math.max(0, st.newPerDay - (a.words || 0));
-
-    const tasks = [
-      { name: '单词复习', dots: Math.min(8, Math.max(1, Math.ceil(due / 3))), stat: due > 0 ? `${due} 词` : '完成', done: due === 0, href: '#/vocab/review' },
-      { name: `新词 L${lvl}`, dots: Math.min(8, Math.max(1, Math.ceil(newLeft / 3))), stat: newLeft > 0 ? `剩 ${newLeft}` : '完成', done: newLeft === 0, href: `#/vocab/learn/${lvl}` },
-      { name: '语法课', dots: doneToday('grammar') ? 1 : 4, stat: doneToday('grammar') ? '完成' : '1 课', done: doneToday('grammar'), href: nextGrammar ? `#/grammar/${nextGrammar.id}` : '#/grammar' },
-      { name: '听力训练', dots: doneToday('listening') ? 1 : 5, stat: doneToday('listening') ? '完成' : '15 min', done: doneToday('listening'), href: (lvl <= 2 && nextDict) ? `#/listening/dict/${nextDict.id}` : (nextPassage ? `#/listening/passage/${nextPassage.id}` : '#/listening') },
-      { name: '精读阅读', dots: doneToday('reading') ? 1 : 5, stat: doneToday('reading') ? '完成' : '20 min', done: doneToday('reading'), href: nextReading ? `#/reading/${nextReading.id}` : '#/reading' },
-      { name: '写作 / 翻译', dots: doneToday('writing') ? 1 : 4, stat: doneToday('writing') ? '完成' : '练习', done: doneToday('writing'), href: lvl <= 2 ? '#/writing/basics' : '#/writing' },
-      { name: '口语跟读', dots: doneToday('speaking') ? 1 : 3, stat: doneToday('speaking') ? '完成' : '10 min', done: doneToday('speaking'), href: lvl === 1 ? '#/speaking/pron' : lvl === 2 ? '#/speaking/p1' : '#/speaking/p2' }
-    ];
-    const remainTasks = tasks.filter(t => !t.done).length;
+    // Unified step-by-step daily tasks
+    const steps = Core.dailySteps();
+    const nextStep = Core.nextDailyStep();
+    const remainTasks = steps.filter(s => !s.done).length;
+    const doneStepsCnt = steps.length - remainTasks;
+    const tasks = steps.map(s => ({
+      name: `S${s.num} ${s.title.replace(/^(语法|听写|听力|阅读)：/, '')}`,
+      dots: s.done ? 2 : 5,
+      stat: s.done ? '完成' : s.est.replace(' 分钟', 'm'),
+      done: s.done,
+      href: s.href
+    }));
 
     // 14-day sparkline
     const sparkBars = [];
@@ -124,8 +119,8 @@ Views.home = {
         </div>
         <div class="row">
           <span class="live-pill"><span class="live-dot"></span>Live · 连续 <b>${streak()}</b> 天${daysLeft != null && daysLeft >= 0 ? ` · 距考试 <b>${daysLeft}</b> 天` : ''}</span>
-          <a class="btn" href="${!st.placementDone ? '#/plan/test' : (due > 0 ? '#/vocab/review' : `#/vocab/learn/${lvl}`)}">
-            ${!st.placementDone ? '开始分级测试' : (due > 0 ? `开始复习 (${due})` : '开始今日学习')}
+          <a class="btn" href="${!st.placementDone ? '#/plan/test' : (nextStep ? nextStep.href : '#/vocab')}">
+            ${!st.placementDone ? '开始分级测试' : (nextStep ? `继续 Step ${nextStep.num}：${esc(nextStep.cta)}` : '今日步骤已完成')} ${Core.icon('arrow-right', 14)}
           </a>
         </div>
       </div>
@@ -258,6 +253,32 @@ Views.home = {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Today Plan -->
+      <div class="card mt">
+        <div class="card-title">
+          <div>
+            <h3>今日学习步骤（按顺序推进）</h3>
+            <div class="tiny muted">已完成 ${doneStepsCnt} / ${steps.length} 步 · 每完成一步将自动引导你进入下一步</div>
+          </div>
+          ${nextStep ? `<a class="btn small" href="${nextStep.href}">开始 Step ${nextStep.num}：${esc(nextStep.cta)} ${Core.icon('arrow-right', 14)}</a>` : '<span class="badge ok">今日已全部达成</span>'}
+        </div>
+        <div class="progress mb"><div style="width:${Math.round(doneStepsCnt / steps.length * 100)}%"></div></div>
+        <div class="grid grid-2">
+          ${steps.map(s => {
+            const isCurr = nextStep && nextStep.key === s.key;
+            return `
+              <div class="step-row ${s.done ? 'done' : isCurr ? 'current' : ''}">
+                <div class="step-num">${s.done ? Core.icon('check', 14) : s.num}</div>
+                <div class="step-body">
+                  <b>Step ${s.num} · ${esc(s.title)}</b>
+                  <span class="tiny muted">${esc(s.desc)} · ${esc(s.est)}</span>
+                </div>
+                <a class="btn ${isCurr ? '' : 'ghost'} small" href="${s.href}">${s.done ? '再练' : isCurr ? esc(s.cta) : '进入'}</a>
+              </div>`;
+          }).join('')}
         </div>
       </div>
 
