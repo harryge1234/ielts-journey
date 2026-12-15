@@ -2,7 +2,7 @@
 (function () {
   const KEY = 'ielts-journey-v1';
   const DEFAULT = () => ({
-    settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60 },
+    settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60, ttsMode: 'smart', voiceName: '', aiTtsBase: 'https://api.openai.com/v1', aiTtsKey: '', aiTtsModel: 'tts-1', aiTtsVoice: 'nova' },
     vocab: {}, customWords: [], grammar: {}, reading: {},
     listening: { dict: {}, passages: {} },
     writing: { drafts: {}, basics: {}, history: [] },
@@ -76,44 +76,152 @@
     return close;
   }
 
-  /* ---------- TTS ---------- */
+  /* ---------- Multi-Engine Natural TTS ---------- */
   const synth = window.speechSynthesis;
   let voices = [];
   function loadVoices() { if (synth) voices = synth.getVoices(); }
   if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
-  function pickVoice(accent, speakerIdx = 0) {
-    const lang = accent || state.settings.accent;
-    let list = voices.filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase()));
-    if (!list.length) list = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
-    // prefer higher-quality voices
-    const rank = v => (/(natural|neural|premium|enhanced|google|siri|daniel|serena|kate|samantha)/i.test(v.name) ? 0 : 1);
-    list.sort((a, b) => rank(a) - rank(b));
-    return list.length ? list[speakerIdx % list.length] : null;
+
+  const NOVELTY_RE = /(albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|kathy|ralph|junior|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley)/i;
+  function voiceScore(v) {
+    const n = v.name || '';
+    if (NOVELTY_RE.test(n)) return -100;
+    if (/online\s*\(natural\)|neural/i.test(n)) return 100;
+    if (/premium/i.test(n)) return 92;
+    if (/enhanced|siri/i.test(n)) return 88;
+    if (/google\s+(uk|us)\s+english/i.test(n)) return 82;
+    if (/google/i.test(n)) return 75;
+    if (/(libby|sonia|ryan|jenny|aria|guy|ava|zoe|serena|stephanie|jamie|emma|arthur|martha|samantha|karen|moira|tessa)/i.test(n)) return 55;
+    if (/daniel/i.test(n)) return 30;
+    return 20;
   }
+  function voiceTag(v) {
+    const s = voiceScore(v);
+    if (s >= 95) return '神经自然';
+    if (s >= 85) return '系统增强';
+    if (s >= 75) return '云端高清';
+    if (s >= 50) return '自然';
+    return '标准';
+  }
+  function listVoices() {
+    if (synth && !voices.length) loadVoices();
+    return voices
+      .filter(v => v.lang && v.lang.toLowerCase().startsWith('en') && voiceScore(v) > -50)
+      .sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name));
+  }
+  function pickVoice(accent, speakerIdx = 0) {
+    if (synth && !voices.length) loadVoices();
+    const st = state.settings;
+    if (speakerIdx === 0 && st.voiceName) {
+      const exact = voices.find(v => v.name === st.voiceName);
+      if (exact) return exact;
+    }
+    const lang = accent || st.accent || 'en-GB';
+    let list = voices.filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase()) && voiceScore(v) > -50);
+    if (!list.length) list = listVoices();
+    list.sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name));
+    if (!list.length) return null;
+    // For multi-speaker dialogues, pick top N distinct voices
+    const topPool = list.slice(0, Math.min(4, list.length));
+    return topPool[speakerIdx % topPool.length];
+  }
+
+  let curAudio = null;
+  const aiCache = new Map();
+  function stopAudio() {
+    if (curAudio) { try { curAudio.pause(); curAudio.src = ''; } catch (e) {} curAudio = null; }
+  }
+  function playAudioUrl(url, rate, token) {
+    return new Promise((resolve, reject) => {
+      if (token !== TTS._token) return resolve();
+      stopAudio();
+      const a = new Audio(url);
+      curAudio = a;
+      a.playbackRate = Math.max(0.5, Math.min(1.8, rate || 1));
+      a.onended = () => { if (curAudio === a) curAudio = null; resolve(); };
+      a.onerror = () => { if (curAudio === a) curAudio = null; reject(new Error('audio_error')); };
+      const p = a.play();
+      if (p && p.catch) p.catch(err => { if (curAudio === a) curAudio = null; reject(err); });
+    });
+  }
+  function isSingleWord(t) {
+    return /^[A-Za-z][A-Za-z'-]{0,28}$/.test(String(t || '').trim());
+  }
+  async function speakAiTts(text, opts, token) {
+    const st = state.settings;
+    const base = (st.aiTtsBase || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    const voicesCycle = [st.aiTtsVoice || 'nova', 'onyx', 'shimmer', 'echo', 'alloy', 'fable'];
+    const voice = voicesCycle[(opts.voiceIdx || 0) % voicesCycle.length];
+    const key = `${st.aiTtsModel}|${voice}|${text}`;
+    let blobUrl = aiCache.get(key);
+    if (!blobUrl) {
+      const res = await fetch(`${base}/audio/speech`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${st.aiTtsKey}` },
+        body: JSON.stringify({ model: st.aiTtsModel || 'tts-1', input: text, voice, speed: Math.max(0.5, Math.min(1.5, opts.rate || st.rate || 0.95)) })
+      });
+      if (!res.ok) throw new Error('ai_tts_' + res.status);
+      const blob = await res.blob();
+      blobUrl = URL.createObjectURL(blob);
+      if (aiCache.size > 80) { const first = aiCache.keys().next().value; URL.revokeObjectURL(aiCache.get(first)); aiCache.delete(first); }
+      aiCache.set(key, blobUrl);
+    }
+    if (token !== TTS._token) return;
+    await playAudioUrl(blobUrl, 1, token);
+  }
+  function speakLocal(text, opts, token) {
+    if (!synth) { toast('当前浏览器不支持语音朗读，建议使用 Edge / Chrome / Safari'); return Promise.resolve(); }
+    return new Promise(resolve => {
+      const parts = String(text).match(/[^.!?;]+[.!?;]*["”']?\s*/g) || [String(text)];
+      let i = 0;
+      const next = () => {
+        if (token !== TTS._token || i >= parts.length) return resolve();
+        const chunk = parts[i++].trim();
+        if (!chunk) return next();
+        const u = new SpeechSynthesisUtterance(chunk);
+        const v = pickVoice(opts.accent, opts.voiceIdx || 0);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = opts.accent || state.settings.accent;
+        u.rate = opts.rate || state.settings.rate;
+        u.pitch = opts.pitch || 1;
+        u.onend = next; u.onerror = next;
+        synth.speak(u);
+      };
+      next();
+    });
+  }
+
   const TTS = {
-    supported: !!synth,
+    supported: true,
     _token: 0,
-    stop() { TTS._token++; synth && synth.cancel(); },
-    speak(text, opts = {}) {
-      if (!synth) { toast('当前浏览器不支持语音朗读，建议使用 Chrome / Edge / Safari'); return Promise.resolve(); }
+    listVoices,
+    voiceTag,
+    pickVoice,
+    stop() { TTS._token++; stopAudio(); synth && synth.cancel(); },
+    async speak(text, opts = {}) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
       if (!opts.queue) TTS.stop();
       const token = TTS._token;
-      return new Promise(resolve => {
-        // split long text into sentences to avoid Chrome cut-off bug
-        const parts = String(text).match(/[^.!?;]+[.!?;]*["”']?\s*/g) || [String(text)];
-        let i = 0;
-        const next = () => {
-          if (token !== TTS._token || i >= parts.length) return resolve();
-          const u = new SpeechSynthesisUtterance(parts[i++].trim());
-          const v = pickVoice(opts.accent, opts.voiceIdx || 0);
-          if (v) { u.voice = v; u.lang = v.lang; } else u.lang = state.settings.accent;
-          u.rate = opts.rate || state.settings.rate;
-          u.pitch = opts.pitch || 1;
-          u.onend = next; u.onerror = next;
-          synth.speak(u);
-        };
-        next();
-      });
+      const st = state.settings;
+      const mode = opts.mode || st.ttsMode || 'smart';
+      const accent = opts.accent || st.accent || 'en-GB';
+      const rate = opts.rate || st.rate || 0.9;
+
+      // 1. AI Neural TTS (OpenAI / compatible)
+      if (mode === 'ai' && st.aiTtsKey) {
+        try { await speakAiTts(clean, Object.assign({}, opts, { rate }), token); return; }
+        catch (e) { console.warn('AI TTS fallback:', e); }
+      }
+      // 2. Smart mode: real studio dictionary audio for single English words
+      if (mode === 'smart' && isSingleWord(clean) && navigator.onLine !== false) {
+        const type = accent.toLowerCase().includes('us') ? 2 : 1; // 1=UK, 2=US
+        const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=${type}`;
+        try { await playAudioUrl(url, rate, token); return; }
+        catch (e) { /* offline or blocked -> fall through cleanly */ }
+      }
+      // 3. Highest-ranked natural browser voice
+      if (token !== TTS._token) return;
+      await speakLocal(clean, opts, token);
     }
   };
   // speak a sequence of lines with callback per line
@@ -124,8 +232,8 @@
       if (token !== TTS._token) return false;
       onLine && onLine(i);
       const idx = speakers.indexOf(lines[i].speaker);
-      await TTS.speak(lines[i].text, Object.assign({ queue: true, voiceIdx: idx, pitch: idx % 2 ? 1.1 : 0.95 }, opts));
-      await new Promise(r => setTimeout(r, opts.gap || 350));
+      await TTS.speak(lines[i].text, Object.assign({ queue: true, voiceIdx: idx, pitch: idx % 2 ? 1.06 : 0.96 }, opts));
+      await new Promise(r => setTimeout(r, opts.gap || 320));
     }
     onLine && onLine(-1);
     return token === TTS._token;

@@ -70,8 +70,57 @@ Views.stats = {
           </div>
         </div>
         <div class="row mt">
-          <button class="btn" id="saveSet">${Core.icon('save')} 保存设置</button>
-          <button class="btn ghost small" id="testVoice">${Core.icon('volume', 14)} 测试朗读效果</button>
+          <button class="btn" id="saveSet">${Core.icon('save')} 保存基本设置</button>
+        </div>
+      </div>
+
+      <div class="card mb">
+        <h3>${Core.icon('volume', 16)} 自然语音引擎与声线设置</h3>
+        <p class="muted small">系统默认开启「智能自然模式」：单词自动使用词典真人原声，句子自动优先选用神经/云端自然声线（已屏蔽机械合成音）。</p>
+        <div class="grid grid-2 mt">
+          <div>
+            <label>朗读引擎模式</label>
+            <select id="setTtsMode">
+              <option value="smart">智能自然模式（真人单词原声 + 优选自然声线 · 推荐）</option>
+              <option value="ai">AI 超拟真神经语音（OpenAI / 兼容 API）</option>
+              <option value="local">纯离线系统声线</option>
+            </select>
+          </div>
+          <div>
+            <label>句子朗读声线（按自然度排序）</label>
+            <select id="setVoice"></select>
+          </div>
+        </div>
+
+        <div id="aiTtsBox" class="${st.ttsMode === 'ai' ? '' : 'hidden'} mt" style="padding:14px;border-radius:14px;background:var(--panel-2)">
+          <div class="small muted mb">填入支持 OpenAI <code>/v1/audio/speech</code> 格式的接口地址与 Key（仅保存在你的本地浏览器，不会上传任何服务器）。</div>
+          <div class="grid grid-2">
+            <div><label>API Base URL</label><input type="text" id="aiBase" value="${esc(st.aiTtsBase || 'https://api.openai.com/v1')}" placeholder="https://api.openai.com/v1" /></div>
+            <div><label>API Key</label><input type="password" id="aiKey" value="${esc(st.aiTtsKey || '')}" placeholder="sk-..." style="width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--text)" /></div>
+            <div><label>模型</label><input type="text" id="aiModel" value="${esc(st.aiTtsModel || 'tts-1')}" placeholder="tts-1 或 gpt-4o-mini-tts" /></div>
+            <div><label>AI 人声</label>
+              <select id="aiVoice">
+                <option value="nova">Nova（自然温暖女声 · 推荐）</option>
+                <option value="shimmer">Shimmer（清晰柔和女声）</option>
+                <option value="alloy">Alloy（中性自然）</option>
+                <option value="fable">Fable（英式叙事感 · 适合雅思）</option>
+                <option value="echo">Echo（沉稳男声）</option>
+                <option value="onyx">Onyx（低沉磁性男声）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="row mt">
+          <button class="btn" id="saveVoice">${Core.icon('save')} 保存语音设置</button>
+          <button class="btn secondary small" id="testWord">${Core.icon('volume', 14)} 试听单词（真人原声）</button>
+          <button class="btn ghost small" id="testVoice">${Core.icon('volume', 14)} 试听长句效果</button>
+        </div>
+
+        <div class="tip small mt">
+          ${Core.icon('bulb')} <b>免费解锁接近真人的长句朗读技巧：</b><br>
+          1. 用 <b>Microsoft Edge</b> 打开本网站，可免费直接使用微软 Azure 神经英音（如 <code>Microsoft Libby / Sonia / Ryan Online (Natural)</code>），自然度接近真人。<br>
+          2. 在 macOS「系统设置 → 辅助功能 → 朗读内容 → 系统声音」中下载 <b>增强版/Premium</b> 英文语音（如 <code>Serena</code> / <code>Jamie</code> / <code>Stephanie</code>），刷新页面即可在上方下拉框中选中。
         </div>
       </div>
 
@@ -90,6 +139,35 @@ Views.stats = {
     el.querySelector('#setStage').value = String(st.stage);
     el.querySelector('#setAcc').value = st.accent;
     el.querySelector('#setRate').value = String(st.rate);
+    el.querySelector('#setTtsMode').value = st.ttsMode || 'smart';
+    el.querySelector('#aiVoice').value = st.aiTtsVoice || 'nova';
+
+    function populateVoices() {
+      const sel = el.querySelector('#setVoice');
+      if (!sel) return;
+      const list = Core.TTS.listVoices();
+      const autoPick = Core.TTS.pickVoice(st.accent, 0);
+      sel.innerHTML = `<option value="">自动优选最高自然度${autoPick ? `（当前：${esc(autoPick.name)}）` : ''}</option>` +
+        list.map(v => `<option value="${esc(v.name)}">[${Core.TTS.voiceTag(v)}] ${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+      sel.value = st.voiceName || '';
+    }
+    populateVoices();
+    if (window.speechSynthesis) setTimeout(populateVoices, 300);
+
+    el.querySelector('#setTtsMode').onchange = e => {
+      el.querySelector('#aiTtsBox').classList.toggle('hidden', e.target.value !== 'ai');
+    };
+
+    function applyVoiceFields() {
+      st.accent = el.querySelector('#setAcc').value;
+      st.rate = Number(el.querySelector('#setRate').value);
+      st.ttsMode = el.querySelector('#setTtsMode').value;
+      st.voiceName = el.querySelector('#setVoice').value;
+      st.aiTtsBase = el.querySelector('#aiBase').value.trim() || 'https://api.openai.com/v1';
+      st.aiTtsKey = el.querySelector('#aiKey').value.trim();
+      st.aiTtsModel = el.querySelector('#aiModel').value.trim() || 'tts-1';
+      st.aiTtsVoice = el.querySelector('#aiVoice').value;
+    }
 
     el.querySelector('#saveSet').onclick = () => {
       st.name = el.querySelector('#setName').value.trim();
@@ -97,12 +175,20 @@ Views.stats = {
       st.newPerDay = Math.max(5, Math.min(100, Number(el.querySelector('#setNew').value) || 15));
       st.dailyGoalMin = Math.max(15, Math.min(300, Number(el.querySelector('#setGoal').value) || 60));
       st.examDate = el.querySelector('#setDate').value;
-      st.accent = el.querySelector('#setAcc').value;
-      st.rate = Number(el.querySelector('#setRate').value);
-      Store.save(); Core.toast('设置已保存！');
+      applyVoiceFields();
+      Store.save(); App.updateChrome(); Core.toast('设置已保存！');
+    };
+    el.querySelector('#saveVoice').onclick = () => {
+      applyVoiceFields();
+      Store.save(); populateVoices(); Core.toast('语音引擎设置已保存！');
+    };
+    el.querySelector('#testWord').onclick = () => {
+      applyVoiceFields();
+      Core.TTS.speak('knowledge', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
     el.querySelector('#testVoice').onclick = () => {
-      Core.TTS.speak('Welcome to IELTS Journey. Consistency is the key to achieving Band 7.', { accent: el.querySelector('#setAcc').value, rate: Number(el.querySelector('#setRate').value) });
+      applyVoiceFields();
+      Core.TTS.speak('Welcome to IELTS Journey. Consistent daily practice is the most effective way to achieve Band 7.', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
     el.querySelector('#expBtn').onclick = () => {
       const blob = new Blob([Store.export()], { type: 'application/json' });
