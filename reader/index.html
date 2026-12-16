@@ -999,6 +999,7 @@
       state.azureStyle = pick('chatreader_azure_tts_style', state.azureStyle);
       state.ttsRate = Math.min(1.5, Math.max(0.7, parseFloat(pick('chatreader_azure_tts_rate', String(state.ttsRate))) || 1.0));
       state.ttsContinuous = pick('chatreader_tts_continuous', String(state.ttsContinuous)) !== 'false';
+      state._persistedSettingsMap = saved;
       return saved;
     }
 
@@ -1433,10 +1434,74 @@
       return { currentPage, totalPages, pageStep, maxScrollTop };
     }
 
+    function getBookChapterCharLengths(book) {
+      if (!book || !Array.isArray(book.chapters)) return [];
+      if (book._chapterCharLengths && book._chapterCharLengths.length === book.chapters.length) {
+        return book._chapterCharLengths;
+      }
+      book._chapterCharLengths = book.chapters.map(ch => {
+        if (ch.isCover) return 0;
+        const plain = String(ch.content || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+        return plain.length;
+      });
+      return book._chapterCharLengths;
+    }
+
+    function getEstimatedCharsPerPage() {
+      const isPaginated = state.readMode === 'paginated';
+      const viewport = document.getElementById(isPaginated ? 'pageViewport' : 'scrollModeWrapper');
+      const w = viewport?.clientWidth || Math.min(window.innerWidth - 32, 768);
+      const h = viewport?.clientHeight || (window.innerHeight - 160);
+      const contentWidth = Math.min(isPaginated ? w : (w - 32), 768);
+      const fontSize = Math.max(13, state.fontSize || 18);
+      const charsPerLine = Math.max(12, Math.floor(contentWidth / (fontSize * 1.02)));
+      const linesPerPage = Math.max(8, Math.floor(Math.max(200, h - 48) / (fontSize * state.lineHeight)));
+      return Math.max(120, Math.round(charsPerLine * linesPerPage * 0.8));
+    }
+
+    function getBookWholePageInfo(currentChapterPage, currentChapterTotalPages) {
+      const book = state.currentBook;
+      if (!book || !Array.isArray(book.chapters) || !book.chapters.length) {
+        return { currentPage: 1, totalPages: 1 };
+      }
+
+      const layoutSig = `${state.readMode}:${state.fontSize}:${Math.round(window.innerWidth / 20)}:${Math.round(window.innerHeight / 20)}`;
+      if (book._measuredLayoutSig !== layoutSig) {
+        book._measuredLayoutSig = layoutSig;
+        book._measuredChapterPages = {};
+      }
+      const curIdx = state.currentChapterIndex;
+      const curChapPages = Math.max(1, Number(currentChapterTotalPages) || 1);
+      const curChapPage = Math.min(curChapPages, Math.max(1, Number(currentChapterPage) || 1));
+      book._measuredChapterPages[curIdx] = curChapPages;
+
+      const charLengths = getBookChapterCharLengths(book);
+      const estCharsPerPage = getEstimatedCharsPerPage();
+
+      let totalPages = 0;
+      let pagesBefore = 0;
+      for (let i = 0; i < book.chapters.length; i++) {
+        let chapPages;
+        if (book.chapters[i].isCover) {
+          chapPages = 1;
+        } else if (book._measuredChapterPages[i]) {
+          chapPages = book._measuredChapterPages[i];
+        } else {
+          chapPages = Math.max(1, Math.ceil((charLengths[i] || 0) / estCharsPerPage));
+        }
+        if (i < curIdx) pagesBefore += chapPages;
+        totalPages += chapPages;
+      }
+
+      const currentPage = Math.min(totalPages, Math.max(1, pagesBefore + curChapPage));
+      return { currentPage, totalPages: Math.max(1, totalPages) };
+    }
+
     function updateScrollPageIndicator() {
       if (state.readMode !== 'scroll') return;
-      const { currentPage, totalPages } = getScrollPageMetrics();
-      updatePageIndicatorText(`${currentPage}/${totalPages}`);
+      const { currentPage: chapPage, totalPages: chapTotal } = getScrollPageMetrics();
+      const whole = getBookWholePageInfo(chapPage, chapTotal);
+      updatePageIndicatorText(`${whole.currentPage}/${whole.totalPages}`);
     }
 
     /**
@@ -2070,8 +2135,13 @@
 
     function getBookProgressKey(book) {
       if (book._progressKey) return book._progressKey;
-      const signature = [book.title || '', book.author || '', book.format || '',
-        ...(book.chapters || []).map(ch => `${ch.title || ''}:${String(ch.content || '').slice(0, 100)}:${String(ch.content || '').slice(-40)}`)
+      // 剥离每次重解析都会变化的 blob:/data: 资源地址，确保同一本 EPUB 重开后进度键完全稳定
+      const stripDynamicUrls = html => String(html || '').replace(/(?:blob|data):[^"'\s>)]+/gi, '').trim();
+      const signature = [book.title || '', book.author || '', book.format || '', String((book.chapters || []).length),
+        ...(book.chapters || []).map(ch => {
+          const clean = stripDynamicUrls(ch.content);
+          return `${ch.title || ''}:${clean.slice(0, 80)}:${clean.slice(-40)}`;
+        })
       ].join('|');
       let hash = 2166136261;
       for (let i = 0; i < signature.length; i++) {
@@ -2082,20 +2152,29 @@
       return book._progressKey;
     }
 
+    function getBookProgressStorageKey(book) {
+      return `chatreader_reading_progress:${getBookProgressKey(book)}`;
+    }
+
     function saveReadingProgress() {
       if (!state.currentBook || !state.progressKey) return;
       const wrapper = document.getElementById('scrollModeWrapper');
+      const maxScroll = wrapper ? Math.max(0, wrapper.scrollHeight - wrapper.clientHeight) : 0;
+      const scrollTop = wrapper ? wrapper.scrollTop : 0;
       const record = {
         chapterIndex: state.currentChapterIndex,
         readMode: state.readMode,
         currentPage: state.currentPage,
-        scrollTop: wrapper ? wrapper.scrollTop : 0,
+        totalPages: state.totalPages,
+        pageRatio: state.totalPages > 1 ? state.currentPage / (state.totalPages - 1) : 0,
+        scrollTop,
+        scrollRatio: maxScroll > 0 ? scrollTop / maxScroll : 0,
         updatedAt: Date.now()
       };
-      try {
-        localStorage.setItem(`chatreader_reading_progress:${state.progressKey}`, JSON.stringify(record));
-      } catch (error) {
-        console.warn('保存阅读进度失败：', error);
+      const payload = JSON.stringify(record);
+      persistSetting(`chatreader_reading_progress:${state.progressKey}`, payload);
+      if (state.currentBook.id) {
+        persistSetting(`chatreader_reading_progress_id:${state.currentBook.id}`, payload);
       }
     }
 
@@ -2103,6 +2182,23 @@
     function scheduleSaveReadingProgress() {
       clearTimeout(readingProgressSaveTimer);
       readingProgressSaveTimer = setTimeout(saveReadingProgress, 300);
+    }
+
+    function readSavedReadingProgress(book, progressKey) {
+      const keys = [
+        `chatreader_reading_progress:${progressKey}`,
+        book.id ? `chatreader_reading_progress_id:${book.id}` : ''
+      ].filter(Boolean);
+      for (const key of keys) {
+        try {
+          const raw = localStorage.getItem(key) || state._persistedSettingsMap?.[key] || '';
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (_) {}
+      }
+      return null;
     }
 
     function loadBook(book) {
@@ -2113,15 +2209,15 @@
       state.currentChapterIndex = 0;
       state.currentPage = 0;
       state.pendingScrollTop = 0;
-      try {
-        const saved = JSON.parse(localStorage.getItem(`chatreader_reading_progress:${state.progressKey}`) || 'null');
-        if (saved) {
-          state.currentChapterIndex = Math.min(Math.max(0, Number(saved.chapterIndex) || 0), Math.max(0, book.chapters.length - 1));
-          state.currentPage = Math.max(0, Number(saved.currentPage) || 0);
-          state.pendingScrollTop = Math.max(0, Number(saved.scrollTop) || 0);
+      state.pendingScrollRatio = null;
+      const saved = readSavedReadingProgress(book, state.progressKey);
+      if (saved) {
+        state.currentChapterIndex = Math.min(Math.max(0, Number(saved.chapterIndex) || 0), Math.max(0, book.chapters.length - 1));
+        state.currentPage = Math.max(0, Number(saved.currentPage) || 0);
+        state.pendingScrollTop = Math.max(0, Number(saved.scrollTop) || 0);
+        if (typeof saved.scrollRatio === 'number' && saved.scrollRatio > 0) {
+          state.pendingScrollRatio = Math.min(1, Math.max(0, saved.scrollRatio));
         }
-      } catch (error) {
-        console.warn('读取阅读进度失败：', error);
       }
 
       document.getElementById('bookTitleHeader').textContent = book.title;
@@ -2267,8 +2363,12 @@
         }
 
         const scrollWrapper = document.getElementById('scrollModeWrapper');
-        scrollWrapper.scrollTop = Math.max(0, Number(state.pendingScrollTop) || 0);
+        const targetScrollTop = state.pendingScrollTop > 0
+          ? state.pendingScrollTop
+          : (state.pendingScrollRatio ? Math.round(state.pendingScrollRatio * Math.max(0, scrollWrapper.scrollHeight - scrollWrapper.clientHeight)) : 0);
+        scrollWrapper.scrollTop = Math.max(0, Number(targetScrollTop) || 0);
         state.pendingScrollTop = 0;
+        state.pendingScrollRatio = null;
         updateScrollPageIndicator();
 
         setTimeout(() => {
@@ -2363,7 +2463,8 @@
       const gap = 48;
       const offset = state.currentPage * (viewport.clientWidth + gap);
       track.style.transform = `translateX(-${offset}px)`;
-      updatePageIndicatorText(`${state.currentPage + 1}/${state.totalPages}`);
+      const whole = getBookWholePageInfo(state.currentPage + 1, state.totalPages);
+      updatePageIndicatorText(`${whole.currentPage}/${whole.totalPages}`);
       updatePageProgressBar();
       saveReadingProgress();
     }
