@@ -843,6 +843,7 @@
       ttsAudioUnlocked: false,
       ttsAudioUrl: null,
       ttsRequestController: null,
+      ttsPrefetchCache: new Map(),
       ttsWords: [],
       ttsTextIndex: null,
       ttsLastHighlightKey: '',
@@ -2522,6 +2523,7 @@
       state.azureVoice = voiceEl.value || 'zh-CN-XiaoxiaoNeural';
       state.azureStyle = styleEl.value || '';
 
+      clearTTSPrefetchCache();
       persistSetting('chatreader_azure_tts_key', state.azureKey);
       persistSetting('chatreader_azure_tts_region', state.azureRegion);
       persistSetting('chatreader_azure_tts_voice', state.azureVoice);
@@ -2670,6 +2672,7 @@
     function setTTSRate(value) {
       const rate = Math.min(1.5, Math.max(0.7, parseFloat(value) || 1.0));
       state.ttsRate = rate;
+      clearTTSPrefetchCache();
       persistSetting('chatreader_azure_tts_rate', String(rate));
       [document.getElementById('ttsRateInput'), document.getElementById('ttsRateInputSettings')].forEach(el => {
         if (el) el.value = String(rate);
@@ -2925,6 +2928,7 @@
         state.ttsRequestController.abort();
         state.ttsRequestController = null;
       }
+      clearTTSPrefetchCache();
       cleanupTTSAudio();
       clearTTSHighlight();
 
@@ -3047,9 +3051,52 @@
       speakNextTTSChunk(state.ttsToken);
     }
 
+    function getTTSPrefetchKey(token, chapterIndex, chunkIndex) {
+      return `${token}:${chapterIndex}:${chunkIndex}:${state.azureVoice}:${state.ttsRate}:${state.azureStyle}`;
+    }
+
+    function clearTTSPrefetchCache() {
+      if (!state.ttsPrefetchCache) return;
+      state.ttsPrefetchCache.forEach(entry => {
+        try { entry.controller?.abort(); } catch (_) {}
+      });
+      state.ttsPrefetchCache.clear();
+    }
+
+    // 在当前段落播放时，提前在后台预加载后续 2 个段落的语音，消除段落间停顿
+    function prefetchUpcomingTTSChunks(token, fromIndex, lookahead = 2) {
+      if (token !== state.ttsToken || !state.ttsPlaying || state.ttsPaused) return;
+      for (let offset = 0; offset < lookahead; offset++) {
+        const idx = fromIndex + offset;
+        if (idx < 0 || idx >= state.ttsChunks.length) break;
+        const key = getTTSPrefetchKey(token, state.ttsChapterIndex, idx);
+        if (state.ttsPrefetchCache.has(key)) continue;
+
+        const targetChunk = state.ttsChunks[idx];
+        const controller = new AbortController();
+        const entry = { controller, resolved: false, promise: null };
+        entry.promise = requestAzureTTS(targetChunk.text, state.ttsRate, controller.signal)
+          .then(payload => {
+            entry.resolved = true;
+            return payload;
+          })
+          .catch(err => {
+            // 预加载失败时移除缓存项，轮到该段播放时会自动重试
+            if (state.ttsPrefetchCache.get(key) === entry) {
+              state.ttsPrefetchCache.delete(key);
+            }
+            throw err;
+          });
+        // 避免预加载被取消或失败时产生未捕获 Promise 报错
+        entry.promise.catch(() => {});
+        state.ttsPrefetchCache.set(key, entry);
+      }
+    }
+
     async function speakNextTTSChunk(token) {
       if (token !== state.ttsToken || !state.ttsPlaying || !state.currentBook || state.ttsPaused) return;
       if (state.ttsChunkIndex >= state.ttsChunks.length) {
+        clearTTSPrefetchCache();
         const nextChapter = state.ttsChapterIndex + 1;
         if (state.ttsContinuous && nextChapter < state.currentBook.chapters.length) {
           state.ttsChapterIndex = nextChapter;
@@ -3080,30 +3127,51 @@
         return;
       }
 
-      cleanupTTSAudio();
-      const chunk = state.ttsChunks[state.ttsChunkIndex];
+      const chunkIdx = state.ttsChunkIndex;
+      const chunk = state.ttsChunks[chunkIdx];
       const chapter = state.currentBook.chapters[state.ttsChapterIndex];
       const chapterLabel = `第${state.ttsChapterIndex + 1}/${state.currentBook.chapters.length}章`;
       const percent = Math.round((chunk.start / Math.max(1, state.ttsTextLength)) * 100);
-      document.getElementById('ttsStatusText').textContent = `Azure 合成中 · ${chapterLabel} · ${chapter.title}`;
       document.getElementById('ttsProgressText').textContent = `${percent}%`;
       document.getElementById('ttsProgressFill').style.width = `${percent}%`;
-      state.ttsLoading = true;
-      state.ttsRequestController = new AbortController();
-      updateTTSUI();
+
+      const prefetchKey = getTTSPrefetchKey(token, state.ttsChapterIndex, chunkIdx);
+      const cachedEntry = state.ttsPrefetchCache.get(prefetchKey);
+      if (cachedEntry) {
+        state.ttsPrefetchCache.delete(prefetchKey);
+      }
+
+      // 未命中已完成的预加载时才展示合成提示，命中缓存则无缝切换
+      if (!cachedEntry || !cachedEntry.resolved) {
+        document.getElementById('ttsStatusText').textContent = `Azure 合成中 · ${chapterLabel} · ${chapter.title}`;
+        state.ttsLoading = true;
+        updateTTSUI();
+      }
 
       try {
-        const payload = await requestAzureTTS(chunk.text, state.ttsRate, state.ttsRequestController.signal);
+        let payload;
+        if (cachedEntry) {
+          state.ttsRequestController = cachedEntry.controller;
+          // 立即触发下一段预加载，保证流水线不断档
+          prefetchUpcomingTTSChunks(token, chunkIdx + 1, 2);
+          payload = await cachedEntry.promise;
+        } else {
+          const controller = new AbortController();
+          state.ttsRequestController = controller;
+          const currentPromise = requestAzureTTS(chunk.text, state.ttsRate, controller.signal);
+          // 当前段请求发出后同步启动后续 2 段预加载
+          prefetchUpcomingTTSChunks(token, chunkIdx + 1, 2);
+          payload = await currentPromise;
+        }
+
         if (token !== state.ttsToken || !state.ttsPlaying) return;
         state.ttsLoading = false;
         state.ttsRequestController = null;
         state.ttsWords = Array.isArray(payload.words) ? payload.words : [];
         state.ttsAppliedRate = state.ttsRate;
         const audio = getPersistentTTSAudio();
-        cleanupTTSAudioUrlOnly();
+        const prevUrl = state.ttsAudioUrl;
         state.ttsAudioUrl = URL.createObjectURL(payload.audioBlob);
-        audio.src = state.ttsAudioUrl;
-        audio.playbackRate = 1;
         audio.onplay = () => {
           if (token === state.ttsToken && state.ttsPlaying) {
             document.getElementById('ttsStatusText').textContent = `朗读中 · ${chapterLabel} · ${chapter.title}`;
@@ -3117,7 +3185,6 @@
           if (token !== state.ttsToken || !state.ttsPlaying) return;
           clearTTSHighlight();
           state.ttsChunkIndex += 1;
-          cleanupTTSAudio();
           speakNextTTSChunk(token);
         };
         audio.onerror = () => {
@@ -3129,6 +3196,9 @@
           cleanupTTSAudio();
           updateTTSUI();
         };
+        audio.src = state.ttsAudioUrl;
+        audio.playbackRate = 1;
+        if (prevUrl) URL.revokeObjectURL(prevUrl);
         if (!state.ttsPaused) {
           try {
             await audio.play();
@@ -3309,6 +3379,7 @@
         state.ttsRequestController.abort();
         state.ttsRequestController = null;
       }
+      clearTTSPrefetchCache();
       cleanupTTSAudio();
       state.ttsPlaying = false;
       state.ttsPaused = false;
