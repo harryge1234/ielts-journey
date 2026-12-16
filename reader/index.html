@@ -1282,22 +1282,49 @@
         wheelTimeout = setTimeout(() => { wheelTimeout = null; }, 220);
       }, { passive: false });
 
-      // iOS / 移动端切页模式左右滑动手势翻页
+      // iOS / 移动端切页模式左右滑动手势翻页（划词/长按选字时严格禁用翻页）
       let touchStartX = 0;
       let touchStartY = 0;
+      let touchStartTime = 0;
       let touchTracking = false;
+      let touchHadSelection = false;
+      let selectionChangedDuringTouch = false;
+
+      document.addEventListener('selectionchange', () => {
+        if (touchTracking) selectionChangedDuringTouch = true;
+      });
+
+      const hasActiveTextSelection = () => {
+        const sel = window.getSelection();
+        return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
+      };
+
       paginatedWrapper.addEventListener('touchstart', (e) => {
-        if (state.readMode !== 'paginated' || e.touches.length !== 1) return;
+        if (state.readMode !== 'paginated' || e.touches.length !== 1) {
+          touchTracking = false;
+          return;
+        }
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+        touchHadSelection = hasActiveTextSelection();
+        selectionChangedDuringTouch = false;
         touchTracking = true;
+      }, { passive: true });
+      paginatedWrapper.addEventListener('touchcancel', () => {
+        touchTracking = false;
       }, { passive: true });
       paginatedWrapper.addEventListener('touchend', (e) => {
         if (!touchTracking || state.readMode !== 'paginated' || !e.changedTouches.length) return;
         touchTracking = false;
+        const elapsed = Date.now() - touchStartTime;
+        // 已有选区、触摸期间发生选词、或长按拖拽超过 420ms 时，严禁触发滑动翻页
+        if (touchHadSelection || selectionChangedDuringTouch || hasActiveTextSelection() || elapsed > 420) {
+          return;
+        }
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           turnPage(dx < 0 ? 1 : -1);
         }
       }, { passive: true });
@@ -1342,7 +1369,8 @@
         pagePadding = 'calc(34px + env(safe-area-inset-bottom, 0px))';
         progressBottom = 'calc(10px + env(safe-area-inset-bottom, 0px))';
       } else {
-        const dockHeight = Math.ceil(dock.getBoundingClientRect().height || 150);
+        const dockCard = document.getElementById('dockCard') || dock;
+        const dockHeight = Math.ceil(dockCard.getBoundingClientRect().height || 120) + 28;
         scrollPadding = `${dockHeight + 28}px`;
         pagePadding = `${dockHeight + 52}px`;
         progressBottom = `${dockHeight + 18}px`;
@@ -1368,13 +1396,14 @@
     }
 
     function initReaderDockLayout() {
-      const dock = document.getElementById('readerPromptDock');
-      if (!dock) return;
+      const dockCard = document.getElementById('dockCard') || document.getElementById('readerPromptDock');
+      if (!dockCard) return;
       syncReaderDockSpacing();
 
       if (typeof ResizeObserver !== 'undefined') {
+        // 仅监听底部控制卡片本身，避免划词悬浮条出现/隐藏触发重新分页
         const observer = new ResizeObserver(() => syncReaderDockSpacing());
-        observer.observe(dock);
+        observer.observe(dockCard);
         window.readerDockResizeObserver = observer;
       }
 
@@ -2863,8 +2892,11 @@
 
     let selectionCheckTimer = null;
     let selectionHideTimer = null;
+    let isPointerSelecting = false;
 
     function updateSelectionTTSBar() {
+      // 鼠标/手指仍在按住划词时，不提前弹出悬浮条，等划词动作结束后再激活
+      if (isPointerSelecting) return;
       const info = getSelectionOffsetInChapter();
       const bar = document.getElementById('ttsSelectionBar');
       const label = document.getElementById('ttsSelectionLabel');
@@ -2890,13 +2922,39 @@
     }
 
     function initSelectionTTSListener() {
-      const scheduleUpdate = () => {
+      const scheduleUpdate = (delay = 120) => {
         clearTimeout(selectionCheckTimer);
-        selectionCheckTimer = setTimeout(updateSelectionTTSBar, 60);
+        selectionCheckTimer = setTimeout(updateSelectionTTSBar, delay);
       };
-      document.addEventListener('selectionchange', scheduleUpdate);
-      document.getElementById('readerArea')?.addEventListener('mouseup', scheduleUpdate);
-      document.getElementById('readerArea')?.addEventListener('touchend', scheduleUpdate, { passive: true });
+
+      const readerArea = document.getElementById('readerArea');
+      const onSelectStart = () => {
+        isPointerSelecting = true;
+        clearTimeout(selectionCheckTimer);
+        clearTimeout(selectionHideTimer);
+      };
+      const onSelectEnd = (delay) => {
+        if (!isPointerSelecting) return;
+        isPointerSelecting = false;
+        scheduleUpdate(delay);
+      };
+
+      readerArea?.addEventListener('mousedown', onSelectStart);
+      readerArea?.addEventListener('touchstart', onSelectStart, { passive: true });
+      window.addEventListener('mouseup', () => onSelectEnd(60));
+      window.addEventListener('touchend', () => onSelectEnd(140), { passive: true });
+      window.addEventListener('touchcancel', () => onSelectEnd(140), { passive: true });
+
+      // 兼容 iOS 拖动系统蓝色选区手柄微调：拖动停止 350ms 后再激活悬浮条；清空选区时及时隐藏
+      document.addEventListener('selectionchange', () => {
+        if (isPointerSelecting) return;
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+          scheduleUpdate(80);
+        } else {
+          scheduleUpdate(350);
+        }
+      });
     }
 
     function captureSelectionForTTS() {
