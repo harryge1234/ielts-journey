@@ -1,6 +1,8 @@
 /* ============ IELTS Journey · core ============ */
 (function () {
   const KEY = 'ielts-journey-v1';
+  const TTS_KEY = 'ielts-journey-tts-v1';
+  const TTS_FIELDS = ['accent', 'rate', 'ttsMode', 'voiceName', 'azureKey', 'azureRegion', 'azureVoice', 'aiTtsBase', 'aiTtsKey', 'aiTtsModel', 'aiTtsVoice'];
   const DEFAULT = () => ({
     settings: { theme: 'light', accent: 'en-GB', rate: 0.9, newPerDay: 15, examDate: '', stage: 1, placementDone: false, name: '', targetBand: 7, dailyGoalMin: 60, ttsMode: 'smart', voiceName: '', azureKey: '', azureRegion: 'eastasia', azureVoice: 'en-GB-SoniaNeural', aiTtsBase: 'https://api.openai.com/v1', aiTtsKey: '', aiTtsModel: 'tts-1', aiTtsVoice: 'nova' },
     vocab: {}, customWords: [], grammar: {}, reading: {},
@@ -19,18 +21,48 @@
     return base;
   }
 
+  function loadTtsLocal() {
+    try { return JSON.parse(localStorage.getItem(TTS_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveTtsLocal(settings) {
+    try {
+      const data = {};
+      TTS_FIELDS.forEach(k => { if (settings[k] !== undefined) data[k] = settings[k]; });
+      localStorage.setItem(TTS_KEY, JSON.stringify(data));
+    } catch (e) { console.error(e); }
+  }
+
   let state;
   try { state = deepMerge(DEFAULT(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch (e) { state = DEFAULT(); }
+  // Always restore dedicated local TTS config so it persists reliably across reloads/resets
+  Object.assign(state.settings, loadTtsLocal());
 
   let saveTimer = null;
   const Store = {
     get state() { return state; },
-    save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.saveNow(), 200); },
-    saveNow() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); } },
-    reset() { state = DEFAULT(); Store.saveNow(); },
+    save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.saveNow(), 150); },
+    saveNow() {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); }
+      saveTtsLocal(state.settings);
+    },
+    saveTts() { saveTtsLocal(state.settings); Store.saveNow(); },
+    reset() {
+      const keptTts = loadTtsLocal();
+      state = DEFAULT();
+      Object.assign(state.settings, keptTts);
+      Store.saveNow();
+    },
     export() { return JSON.stringify(state, null, 1); },
-    import(json) { state = deepMerge(DEFAULT(), JSON.parse(json)); Store.saveNow(); }
+    import(json) {
+      const keptTts = loadTtsLocal();
+      state = deepMerge(DEFAULT(), JSON.parse(json));
+      // Keep local API keys if imported backup has empty keys
+      if (!state.settings.azureKey && keptTts.azureKey) state.settings.azureKey = keptTts.azureKey;
+      if (!state.settings.aiTtsKey && keptTts.aiTtsKey) state.settings.aiTtsKey = keptTts.aiTtsKey;
+      Store.saveNow();
+    }
   };
 
   /* ---------- date helpers ---------- */

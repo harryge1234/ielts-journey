@@ -75,8 +75,11 @@ Views.stats = {
       </div>
 
       <div class="card mb">
-        <h3>${Core.icon('volume', 16)} 自然语音引擎与声线设置</h3>
-        <p class="muted small">系统默认开启「智能自然模式」：单词自动使用词典真人原声，句子自动优先选用神经/云端自然声线（已屏蔽机械合成音）。</p>
+        <div class="card-title">
+          <h3>${Core.icon('volume', 16)} 自然语音引擎与声线设置</h3>
+          <span class="badge ok" id="ttsStatusPill"></span>
+        </div>
+        <p class="muted small">所有语音配置（含 Azure / AI 密钥、区域、音色与语速）均<b>自动实时保存在本地浏览器</b>，刷新或重启页面后立即生效，重置学习进度也不会丢失。</p>
         <div class="grid grid-2 mt">
           <div>
             <label>朗读引擎模式</label>
@@ -196,12 +199,25 @@ Views.stats = {
     populateVoices();
     if (window.speechSynthesis) setTimeout(populateVoices, 300);
 
-    el.querySelector('#setTtsMode').onchange = e => {
-      el.querySelector('#azureTtsBox').classList.toggle('hidden', e.target.value !== 'azure');
-      el.querySelector('#aiTtsBox').classList.toggle('hidden', e.target.value !== 'ai');
-    };
+    function updateTtsPill() {
+      const pill = el.querySelector('#ttsStatusPill');
+      if (!pill) return;
+      if (st.ttsMode === 'azure') {
+        pill.className = st.azureKey ? 'badge ok' : 'badge bad';
+        pill.textContent = st.azureKey ? `已本地保存 · Azure (${st.azureRegion} / ${st.azureVoice})` : 'Azure 未填写密钥';
+      } else if (st.ttsMode === 'ai') {
+        pill.className = st.aiTtsKey ? 'badge ok' : 'badge bad';
+        pill.textContent = st.aiTtsKey ? `已本地保存 · AI TTS (${st.aiTtsVoice})` : 'AI TTS 未填写密钥';
+      } else if (st.ttsMode === 'local') {
+        pill.className = 'badge';
+        pill.textContent = `已本地保存 · 离线声线`;
+      } else {
+        pill.className = 'badge ok';
+        pill.textContent = `已本地保存 · 智能自然模式`;
+      }
+    }
 
-    function applyVoiceFields() {
+    function applyVoiceFields(persist = true) {
       st.accent = el.querySelector('#setAcc').value;
       st.rate = Number(el.querySelector('#setRate').value);
       st.ttsMode = el.querySelector('#setTtsMode').value;
@@ -213,7 +229,23 @@ Views.stats = {
       st.aiTtsKey = el.querySelector('#aiKey').value.trim();
       st.aiTtsModel = el.querySelector('#aiModel').value.trim() || 'tts-1';
       st.aiTtsVoice = el.querySelector('#aiVoice').value;
+      if (persist) Store.saveTts();
+      updateTtsPill();
     }
+
+    // Auto-persist every TTS setting change immediately so page reloads never lose config
+    el.querySelector('#setTtsMode').onchange = e => {
+      el.querySelector('#azureTtsBox').classList.toggle('hidden', e.target.value !== 'azure');
+      el.querySelector('#aiTtsBox').classList.toggle('hidden', e.target.value !== 'ai');
+      applyVoiceFields(true);
+    };
+    ['#setAcc', '#setRate', '#setVoice', '#azVoice', '#aiVoice'].forEach(sel => {
+      el.querySelector(sel).onchange = () => applyVoiceFields(true);
+    });
+    ['#azRegion', '#azKey', '#aiBase', '#aiKey', '#aiModel'].forEach(sel => {
+      el.querySelector(sel).oninput = () => applyVoiceFields(true);
+    });
+    updateTtsPill();
 
     el.querySelector('#saveSet').onclick = () => {
       st.name = el.querySelector('#setName').value.trim();
@@ -221,20 +253,20 @@ Views.stats = {
       st.newPerDay = Math.max(5, Math.min(100, Number(el.querySelector('#setNew').value) || 15));
       st.dailyGoalMin = Math.max(15, Math.min(300, Number(el.querySelector('#setGoal').value) || 60));
       st.examDate = el.querySelector('#setDate').value;
-      applyVoiceFields();
-      Store.save(); App.updateChrome(); Core.toast('设置已保存！');
+      applyVoiceFields(true);
+      App.updateChrome(); Core.toast('设置已保存到本地！');
     };
     el.querySelector('#saveVoice').onclick = () => {
-      applyVoiceFields();
-      Store.save(); populateVoices(); Core.toast('语音引擎设置已保存！');
+      applyVoiceFields(true);
+      populateVoices(); Core.toast('语音配置已永久保存到本地！');
     };
     el.querySelector('#testWord').onclick = () => {
-      applyVoiceFields();
+      applyVoiceFields(true);
       if (st.ttsMode === 'azure' && !st.azureKey) return Core.toast('请先填入 Azure 订阅密钥 (Key)');
       Core.TTS.speak('knowledge', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
     el.querySelector('#testVoice').onclick = () => {
-      applyVoiceFields();
+      applyVoiceFields(true);
       if (st.ttsMode === 'azure' && !st.azureKey) return Core.toast('请先填入 Azure 订阅密钥 (Key)');
       Core.TTS.speak('Welcome to IELTS Journey. Consistent daily practice is the most effective way to achieve Band 7.', { accent: st.accent, rate: st.rate, mode: st.ttsMode });
     };
