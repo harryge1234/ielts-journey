@@ -350,11 +350,11 @@
     </div>
 
     <!-- ==================== 底部 ChatGPT 胶囊控制栏 (Prompt Dock) ==================== -->
-    <div id="readerPromptDock" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gpt-lightBg via-gpt-lightBg/95 to-transparent dark:from-gpt-darkBg dark:via-gpt-darkBg/95 pt-3 sm:pt-4 safe-bottom-dock px-3 sm:px-4 z-20 pointer-events-none">
-      <div class="max-w-3xl mx-auto pointer-events-auto">
+    <div id="readerPromptDock" class="absolute bottom-0 left-0 right-0 pt-3 sm:pt-4 safe-bottom-dock px-3 sm:px-4 z-20 pointer-events-none transition-colors duration-200 sm:bg-gradient-to-t sm:from-gpt-lightBg sm:via-gpt-lightBg/95 sm:to-transparent sm:dark:from-gpt-darkBg sm:dark:via-gpt-darkBg/95">
+      <div class="max-w-3xl mx-auto">
 
-        <!-- 划词朗读悬浮条（选中文本时自动浮现，位于控制栏上方避免与 iOS 系统选词菜单重叠） -->
-        <div id="ttsSelectionBar" class="hidden mb-2 flex justify-center">
+        <!-- 划词朗读悬浮条（选中文本时自动浮现，独立于移动端隐藏状态） -->
+        <div id="ttsSelectionBar" class="hidden mb-2 flex justify-center pointer-events-auto">
           <div class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-gray-900/95 dark:bg-white/95 text-white dark:text-gray-900 shadow-xl border border-black/10 dark:border-white/20 max-w-full">
             <button id="ttsSelectionReadBtn" type="button" onmousedown="event.preventDefault()" ontouchstart="captureSelectionForTTS()" onclick="startTTSFromSelection()" class="flex items-center gap-1.5 text-xs font-medium min-w-0 hover:opacity-85 transition-opacity">
               <svg class="w-3.5 h-3.5 text-gpt-accent flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>
@@ -366,7 +366,7 @@
           </div>
         </div>
         
-        <div class="bg-[#f4f4f4]/95 dark:bg-[#2f2f2f]/95 backdrop-blur-md border border-gray-200/80 dark:border-gpt-darkBorder/80 rounded-2xl sm:rounded-3xl px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg flex flex-col gap-2">
+        <div id="dockCard" class="bg-[#f4f4f4]/95 dark:bg-[#2f2f2f]/95 backdrop-blur-md border border-gray-200/80 dark:border-gpt-darkBorder/80 rounded-2xl sm:rounded-3xl px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg flex flex-col gap-2 transition-all duration-200 ease-out translate-y-[120%] opacity-0 pointer-events-none sm:translate-y-0 sm:opacity-100 sm:pointer-events-auto">
 
           <!-- 第一行：TTS 朗读核心控制（移动端精简为播放+进度+翻页，设置项已移至左上角菜单的设置页） -->
           <div id="ttsControlPanel" class="w-full flex items-center gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap">
@@ -576,12 +576,12 @@
 
             <div>
               <label for="azureKeyInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Speech Key (订阅密钥)</label>
-              <input id="azureKeyInput" type="password" autocomplete="off" placeholder="输入 Azure 语音服务 Key 1 或 Key 2" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
+              <input id="azureKeyInput" type="password" autocomplete="off" oninput="autoSaveAzureTTSConfig()" placeholder="输入 Azure 语音服务 Key 1 或 Key 2" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
             </div>
 
             <div>
               <label for="azureRegionInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Region (服务区域)</label>
-              <input id="azureRegionInput" list="azureRegionPresets" placeholder="例如 eastasia / eastus / southeastasia" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
+              <input id="azureRegionInput" list="azureRegionPresets" oninput="autoSaveAzureTTSConfig()" onchange="autoSaveAzureTTSConfig()" placeholder="例如 eastasia / eastus / southeastasia" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
               <datalist id="azureRegionPresets">
                 <option value="eastasia">eastasia (东亚 · 香港)</option>
                 <option value="southeastasia">southeastasia (东南亚 · 新加坡)</option>
@@ -591,12 +591,12 @@
                 <option value="westus2">westus2 (美国西部 2)</option>
                 <option value="westeurope">westeurope (西欧)</option>
               </datalist>
-              <p class="text-[10px] text-gray-400 mt-1">密钥仅保存在当前浏览器 localStorage 中，由浏览器直接请求 Azure 官方接口。</p>
+              <p class="text-[10px] text-gray-400 mt-1">输入后自动保存到本地浏览器（localStorage + IndexedDB），下次打开无需重新配置。</p>
             </div>
 
             <div>
               <label for="azureVoiceSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">朗读音色 (Neural Voice)</label>
-              <select id="azureVoiceSelect" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
+              <select id="azureVoiceSelect" onchange="autoSaveAzureTTSConfig()" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
                 <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声 (zh-CN-XiaoxiaoNeural)</option>
                 <option value="zh-CN-YunxiNeural">云希 · 阳光清澈男声 (zh-CN-YunxiNeural)</option>
                 <option value="zh-CN-YunjianNeural">云健 · 沉稳小说男声 (zh-CN-YunjianNeural)</option>
@@ -612,7 +612,7 @@
 
             <div>
               <label for="azureStyleSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">情感风格 (可选，部分音色支持)</label>
-              <select id="azureStyleSelect" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
+              <select id="azureStyleSelect" onchange="autoSaveAzureTTSConfig()" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
                 <option value="">默认风格 (通用推荐)</option>
                 <option value="narration-relaxed">舒缓叙事 (narration-relaxed)</option>
                 <option value="calm">平静温和 (calm)</option>
@@ -661,8 +661,145 @@
       return window.innerWidth < 768;
     }
 
+    function isCompactMobileViewport() {
+      return window.innerWidth < 640;
+    }
+
     function isIOSDevice() {
       return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    // ==================== 本地持久化存储 (IndexedDB + localStorage 双重备份) ====================
+    const DB_NAME = 'ChatReaderLocalDB';
+    const DB_VERSION = 1;
+    let dbPromise = null;
+
+    function openLocalDB() {
+      if (dbPromise) return dbPromise;
+      if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+      dbPromise = new Promise(resolve => {
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('books')) {
+              db.createObjectStore('books', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('settings')) {
+              db.createObjectStore('settings', { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return dbPromise;
+    }
+
+    async function idbSetSetting(key, value) {
+      const db = await openLocalDB();
+      if (!db) return;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction('settings', 'readwrite');
+          tx.objectStore('settings').put({ key, value, updatedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async function idbGetAllSettings() {
+      const db = await openLocalDB();
+      if (!db) return {};
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction('settings', 'readonly');
+          const req = tx.objectStore('settings').getAll();
+          req.onsuccess = () => {
+            const map = {};
+            (req.result || []).forEach(item => { map[item.key] = item.value; });
+            resolve(map);
+          };
+          req.onerror = () => resolve({});
+        } catch (_) {
+          resolve({});
+        }
+      });
+    }
+
+    async function idbPutBook(record) {
+      const db = await openLocalDB();
+      if (!db) return;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction('books', 'readwrite');
+          tx.objectStore('books').put(record);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async function idbGetAllBooks() {
+      const db = await openLocalDB();
+      if (!db) return [];
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction('books', 'readonly');
+          const req = tx.objectStore('books').getAll();
+          req.onsuccess = () => {
+            const list = Array.isArray(req.result) ? req.result : [];
+            list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            resolve(list);
+          };
+          req.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      });
+    }
+
+    async function idbDeleteBook(id) {
+      const db = await openLocalDB();
+      if (!db) return;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction('books', 'readwrite');
+          tx.objectStore('books').delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    function persistSetting(key, value) {
+      try { localStorage.setItem(key, String(value)); } catch (_) {}
+      idbSetSetting(key, String(value));
+    }
+
+    async function blobUrlToDataUrl(url) {
+      if (!url || url.startsWith('data:')) return url || '';
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        return await new Promise(resolve => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(blob);
+        });
+      } catch (_) {
+        return '';
+      }
     }
 
     const state = {
@@ -673,7 +810,7 @@
       readMode: localStorage.getItem('chatreader_mode') || 'scroll',
       chatBubbleStyle: localStorage.getItem('chatreader_bubble') !== 'false',
       sidebarOpen: window.innerWidth >= 768,
-      mobileToolsExpanded: false,
+      mobileDockVisible: false,
       sidebarTab: 'toc',
       tocExpanded: new Set(),
 
@@ -837,21 +974,209 @@
       };
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    async function hydratePersistedSettings() {
+      const saved = await idbGetAllSettings();
+      const pick = (key, current) => {
+        const ls = localStorage.getItem(key);
+        if (ls !== null && ls !== '') return ls;
+        if (saved[key] !== undefined && saved[key] !== '') {
+          try { localStorage.setItem(key, String(saved[key])); } catch (_) {}
+          return String(saved[key]);
+        }
+        return current;
+      };
+
+      state.theme = pick('chatreader_theme', state.theme);
+      state.fontFamily = pick('chatreader_font', state.fontFamily);
+      state.fontSize = parseInt(pick('chatreader_fontsize', String(state.fontSize)), 10) || 18;
+      state.readMode = pick('chatreader_mode', state.readMode);
+      state.chatBubbleStyle = pick('chatreader_bubble', String(state.chatBubbleStyle)) !== 'false';
+      state.azureKey = pick('chatreader_azure_tts_key', state.azureKey);
+      state.azureRegion = pick('chatreader_azure_tts_region', state.azureRegion) || 'eastasia';
+      state.azureVoice = pick('chatreader_azure_tts_voice', state.azureVoice) || 'zh-CN-XiaoxiaoNeural';
+      state.azureStyle = pick('chatreader_azure_tts_style', state.azureStyle);
+      state.ttsRate = Math.min(1.5, Math.max(0.7, parseFloat(pick('chatreader_azure_tts_rate', String(state.ttsRate))) || 1.0));
+      state.ttsContinuous = pick('chatreader_tts_continuous', String(state.ttsContinuous)) !== 'false';
+      return saved;
+    }
+
+    async function saveBookToLocalHistory(book, file = null, ext = '') {
+      if (!book || book.id === 'demo-book-1') return;
+      const coverDataUrl = await blobUrlToDataUrl(book.coverUrl);
+      const record = {
+        id: book.id,
+        title: book.title,
+        author: book.author || '未知作者',
+        format: book.format || 'BOOK',
+        coverDataUrl: coverDataUrl || '',
+        chapterCount: Array.isArray(book.chapters) ? book.chapters.length : 0,
+        ext: ext || (book.format || '').toLowerCase(),
+        fileName: file ? file.name : (book.fileName || `${book.title}.${(book.format || 'txt').toLowerCase()}`),
+        fileBlob: book.format === 'EPUB' && file ? file : (book._fileBlob || null),
+        chapters: book.format === 'EPUB' ? null : book.chapters,
+        updatedAt: Date.now()
+      };
+      book._fileBlob = record.fileBlob;
+      book.fileName = record.fileName;
+      book.chapterCount = record.chapterCount;
+      book.updatedAt = record.updatedAt;
+      if (coverDataUrl) book.coverDataUrl = coverDataUrl;
+      await idbPutBook(record);
+    }
+
+    async function restoreSavedBookshelfAndOpenLast(savedSettings) {
+      const demoBook = createDemoBook();
+      const savedRecords = await idbGetAllBooks();
+      const restoredBooks = savedRecords.map(rec => ({
+        id: rec.id,
+        title: rec.title,
+        author: rec.author || '未知作者',
+        format: rec.format || 'BOOK',
+        coverUrl: rec.coverDataUrl || generateFallbackCover(rec.title, rec.author, rec.format),
+        coverDataUrl: rec.coverDataUrl || '',
+        chapterCount: rec.chapterCount || (Array.isArray(rec.chapters) ? rec.chapters.length : 0),
+        chapters: Array.isArray(rec.chapters) ? rec.chapters : null,
+        _fileBlob: rec.fileBlob || null,
+        fileName: rec.fileName || `${rec.title}.epub`,
+        ext: rec.ext || '',
+        updatedAt: rec.updatedAt || 0
+      }));
+
+      state.bookshelf = [...restoredBooks, demoBook];
+      const lastBookId = localStorage.getItem('chatreader_last_book_id') || savedSettings.chatreader_last_book_id || '';
+      const target = state.bookshelf.find(b => b.id === lastBookId) || state.bookshelf[0] || demoBook;
+      await openBookFromBookshelf(target);
+    }
+
+    async function openBookFromBookshelf(book) {
+      if (!book) return;
+      if (!Array.isArray(book.chapters) || book.chapters.length === 0) {
+        if (book.format === 'EPUB' && book._fileBlob) {
+          showLoading(`正在打开《${book.title}》...`);
+          try {
+            const fileObj = book._fileBlob instanceof File
+              ? book._fileBlob
+              : new File([book._fileBlob], book.fileName || `${book.title}.epub`, { type: 'application/epub+zip' });
+            const parsed = await parseEpubFile(fileObj);
+            book.chapters = parsed.chapters;
+            book.coverUrl = parsed.coverUrl || book.coverUrl;
+            book.chapterCount = parsed.chapters.length;
+          } catch (err) {
+            console.error('从本地历史恢复 EPUB 失败：', err);
+            alert(`恢复《${book.title}》失败，请重新导入该文件。`);
+            hideLoading();
+            return;
+          } finally {
+            hideLoading();
+          }
+        } else {
+          return;
+        }
+      }
+      book.updatedAt = Date.now();
+      state.bookshelf = [book, ...state.bookshelf.filter(b => b.id !== book.id)];
+      if (book.id !== 'demo-book-1') {
+        idbPutBook({
+          id: book.id,
+          title: book.title,
+          author: book.author || '未知作者',
+          format: book.format || 'BOOK',
+          coverDataUrl: book.coverDataUrl || (book.coverUrl && book.coverUrl.startsWith('data:') ? book.coverUrl : ''),
+          chapterCount: book.chapters.length,
+          ext: book.ext || (book.format || '').toLowerCase(),
+          fileName: book.fileName || `${book.title}.epub`,
+          fileBlob: book.format === 'EPUB' ? (book._fileBlob || null) : null,
+          chapters: book.format === 'EPUB' ? null : book.chapters,
+          updatedAt: book.updatedAt
+        });
+      }
+      persistSetting('chatreader_last_book_id', book.id);
+      loadBook(book);
+    }
+
+    async function deleteBookFromHistory(id, event) {
+      if (event) event.stopPropagation();
+      if (id === 'demo-book-1') return;
+      await idbDeleteBook(id);
+      state.bookshelf = state.bookshelf.filter(b => b.id !== id);
+      if (state.currentBook && state.currentBook.id === id) {
+        const nextBook = state.bookshelf[0];
+        if (nextBook) await openBookFromBookshelf(nextBook);
+      } else {
+        renderBookshelfList();
+      }
+    }
+
+    function applyMobileDockUI() {
+      const card = document.getElementById('dockCard');
+      if (!card) return;
+      if (!isCompactMobileViewport()) {
+        card.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+        card.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        return;
+      }
+      if (state.mobileDockVisible) {
+        card.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+        card.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      } else {
+        card.classList.add('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+        card.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      }
+    }
+
+    function showMobileDock() {
+      if (!isCompactMobileViewport() || state.mobileDockVisible) return;
+      state.mobileDockVisible = true;
+      applyMobileDockUI();
+    }
+
+    function hideMobileDock() {
+      if (!isCompactMobileViewport() || !state.mobileDockVisible) return;
+      state.mobileDockVisible = false;
+      applyMobileDockUI();
+    }
+
+    function toggleMobileDock() {
+      if (!isCompactMobileViewport()) return;
+      state.mobileDockVisible = !state.mobileDockVisible;
+      applyMobileDockUI();
+    }
+
+    function handleReaderCenterTap(e) {
+      if (!isCompactMobileViewport()) return;
+      // 点击链接、按钮、输入框或正在选中文字时不触发底部栏切换
+      if (e.target.closest && e.target.closest('a, button, input, select, label, [onclick]')) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+      const readerArea = document.getElementById('readerArea');
+      if (!readerArea) return;
+      const rect = readerArea.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratioX = (e.clientX - rect.left) / rect.width;
+      if (ratioX >= 0.22 && ratioX <= 0.78) {
+        toggleMobileDock();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const savedSettings = await hydratePersistedSettings();
       applyTheme(state.theme);
       applySidebarUI();
+      applyMobileDockUI();
       updateFontButtonsUI();
       updateModeButtonsUI();
       updateChatBubbleStatusUI();
       updateFontSizeLabelsUI();
 
-      const demoBook = createDemoBook();
-      state.bookshelf.push(demoBook);
-      loadBook(demoBook);
       initReaderDockLayout();
       initTTSControls();
       initSelectionTTSListener();
-      document.getElementById('readerArea').addEventListener('click', handleReaderInternalLinkClick);
+      await restoreSavedBookshelfAndOpenLast(savedSettings);
+
+      const readerArea = document.getElementById('readerArea');
+      readerArea.addEventListener('click', handleReaderInternalLinkClick);
+      readerArea.addEventListener('click', handleReaderCenterTap);
 
       const fileInput = document.getElementById('fileInput');
       // iOS“文件”选择器对 .epub/.md 的 accept 过滤容易导致文件变灰，放开过滤并在 JS 中校验后缀
@@ -883,10 +1208,15 @@
       });
 
       const scrollWrapper = document.getElementById('scrollModeWrapper');
+      let lastScrollHideY = 0;
       scrollWrapper.addEventListener('scroll', () => {
         if (state.readMode === 'scroll') {
           updateScrollProgressBar();
           scheduleSaveReadingProgress();
+          if (state.mobileDockVisible && Math.abs(scrollWrapper.scrollTop - lastScrollHideY) > 36) {
+            hideMobileDock();
+          }
+          lastScrollHideY = scrollWrapper.scrollTop;
         }
       });
 
@@ -952,6 +1282,7 @@
           state.sidebarOpen = !nowIsMobile;
           applySidebarUI();
         }
+        applyMobileDockUI();
         syncReaderDockSpacing();
         if (state.readMode === 'paginated') {
           recalculatePagination(true);
@@ -965,7 +1296,7 @@
 
     /**
      * 根据底部控制栏的真实高度，为正文和切页视口预留空间。
-     * TTS 控制项在窄屏会自动换行，因此不能依赖固定的 pb-32 / pb-40。
+     * 移动端底部栏默认隐藏、点击中间浮层呼出，因此移动端仅保留底部安全区高度，避免呼出时正文跳动。
      */
     function syncReaderDockSpacing() {
       const dock = document.getElementById('readerPromptDock');
@@ -974,14 +1305,17 @@
       const pageProgressBar = document.getElementById('pageProgressBar');
       if (!dock || !scrollWrapper || !paginatedWrapper) return;
 
-      const dockHeight = Math.ceil(dock.getBoundingClientRect().height || 150);
-      const scrollReserve = dockHeight + 28;
-      const pageReserve = dockHeight + 52;
-      const progressReserve = dockHeight + 18;
-
-      const scrollPadding = `${scrollReserve}px`;
-      const pagePadding = `${pageReserve}px`;
-      const progressBottom = `${progressReserve}px`;
+      let scrollPadding, pagePadding, progressBottom;
+      if (isCompactMobileViewport()) {
+        scrollPadding = 'calc(28px + env(safe-area-inset-bottom, 0px))';
+        pagePadding = 'calc(34px + env(safe-area-inset-bottom, 0px))';
+        progressBottom = 'calc(10px + env(safe-area-inset-bottom, 0px))';
+      } else {
+        const dockHeight = Math.ceil(dock.getBoundingClientRect().height || 150);
+        scrollPadding = `${dockHeight + 28}px`;
+        pagePadding = `${dockHeight + 52}px`;
+        progressBottom = `${dockHeight + 18}px`;
+      }
       let changed = false;
 
       if (scrollWrapper.style.paddingBottom !== scrollPadding) {
@@ -1071,7 +1405,17 @@
           }
 
           if (parsedBook) {
+            // 同名同格式图书去重，更新历史记录而非重复添加
+            const existingIdx = state.bookshelf.findIndex(
+              b => b.id !== 'demo-book-1' && b.title === parsedBook.title && b.format === parsedBook.format
+            );
+            if (existingIdx >= 0) {
+              parsedBook.id = state.bookshelf[existingIdx].id;
+              state.bookshelf.splice(existingIdx, 1);
+            }
             state.bookshelf.unshift(parsedBook);
+            await saveBookToLocalHistory(parsedBook, file, ext);
+            persistSetting('chatreader_last_book_id', parsedBook.id);
             loadBook(parsedBook);
           }
         }
@@ -1966,6 +2310,7 @@
 
     function turnPage(delta) {
       if (!state.currentBook) return;
+      hideMobileDock();
       const targetPage = state.currentPage + delta;
 
       if (targetPage >= 0 && targetPage < state.totalPages) {
@@ -2135,7 +2480,27 @@
       }
     }
 
+    function autoSaveAzureTTSConfig() {
+      const keyEl = document.getElementById('azureKeyInput');
+      const regionEl = document.getElementById('azureRegionInput');
+      const voiceEl = document.getElementById('azureVoiceSelect');
+      const styleEl = document.getElementById('azureStyleSelect');
+      if (!keyEl || !regionEl || !voiceEl || !styleEl) return;
+
+      state.azureKey = keyEl.value.trim();
+      state.azureRegion = regionEl.value.trim().toLowerCase() || 'eastasia';
+      state.azureVoice = voiceEl.value || 'zh-CN-XiaoxiaoNeural';
+      state.azureStyle = styleEl.value || '';
+
+      persistSetting('chatreader_azure_tts_key', state.azureKey);
+      persistSetting('chatreader_azure_tts_region', state.azureRegion);
+      persistSetting('chatreader_azure_tts_voice', state.azureVoice);
+      persistSetting('chatreader_azure_tts_style', state.azureStyle);
+      updateAzureTTSBadgeAndStatus();
+    }
+
     function closeSettingsPage() {
+      autoSaveAzureTTSConfig();
       const page = document.getElementById('settingsPage');
       if (page) page.classList.add('hidden');
     }
@@ -2149,22 +2514,7 @@
     }
 
     function saveAzureTTSConfig(closeAfter = true) {
-      const key = document.getElementById('azureKeyInput').value.trim();
-      const region = document.getElementById('azureRegionInput').value.trim().toLowerCase();
-      const voice = document.getElementById('azureVoiceSelect').value;
-      const style = document.getElementById('azureStyleSelect').value;
-
-      state.azureKey = key;
-      state.azureRegion = region || 'eastasia';
-      state.azureVoice = voice || 'zh-CN-XiaoxiaoNeural';
-      state.azureStyle = style || '';
-
-      localStorage.setItem('chatreader_azure_tts_key', state.azureKey);
-      localStorage.setItem('chatreader_azure_tts_region', state.azureRegion);
-      localStorage.setItem('chatreader_azure_tts_voice', state.azureVoice);
-      localStorage.setItem('chatreader_azure_tts_style', state.azureStyle);
-
-      updateAzureTTSBadgeAndStatus();
+      autoSaveAzureTTSConfig();
       if (closeAfter) {
         closeSettingsPage();
       } else {
@@ -2172,13 +2522,14 @@
         if (resultEl) {
           resultEl.classList.remove('hidden');
           resultEl.className = 'text-[11px] px-3 py-2 rounded-lg bg-gpt-accent/15 text-gpt-accent';
-          resultEl.textContent = '语音配置已保存。';
+          resultEl.textContent = '语音配置已自动保存到本地。';
         }
       }
     }
 
     async function testAzureTTSConfig() {
       unlockIOSAudio();
+      autoSaveAzureTTSConfig();
       const key = document.getElementById('azureKeyInput').value.trim();
       const region = document.getElementById('azureRegionInput').value.trim().toLowerCase() || 'eastasia';
       const voice = document.getElementById('azureVoiceSelect').value || 'zh-CN-XiaoxiaoNeural';
@@ -2289,7 +2640,7 @@
     function setTTSRate(value) {
       const rate = Math.min(1.5, Math.max(0.7, parseFloat(value) || 1.0));
       state.ttsRate = rate;
-      localStorage.setItem('chatreader_azure_tts_rate', String(rate));
+      persistSetting('chatreader_azure_tts_rate', String(rate));
       [document.getElementById('ttsRateInput'), document.getElementById('ttsRateInputSettings')].forEach(el => {
         if (el) el.value = String(rate);
       });
@@ -2303,7 +2654,7 @@
 
     function setTTSContinuous(enabled) {
       state.ttsContinuous = !!enabled;
-      localStorage.setItem('chatreader_tts_continuous', String(state.ttsContinuous));
+      persistSetting('chatreader_tts_continuous', String(state.ttsContinuous));
       [document.getElementById('ttsContinuousInput'), document.getElementById('ttsContinuousInputSettings')].forEach(el => {
         if (el) el.checked = state.ttsContinuous;
       });
@@ -3057,6 +3408,10 @@
       const container = document.getElementById('booksList');
       container.innerHTML = state.bookshelf.map(book => {
         const active = state.currentBook && state.currentBook.id === book.id;
+        const chapterCount = book.chapterCount || (Array.isArray(book.chapters) ? book.chapters.length : 0);
+        const deleteBtn = book.id !== 'demo-book-1'
+          ? `<button type="button" onclick="deleteBookFromHistory('${book.id}', event)" title="从阅读历史删除" aria-label="删除" class="p-1.5 rounded-lg opacity-50 hover:opacity-100 hover:text-red-500 flex-shrink-0 transition-opacity"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>`
+          : '';
         return `
           <div onclick="selectBookById('${book.id}')" class="p-2 rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors ${
             active
@@ -3068,18 +3423,19 @@
               <div class="text-xs font-medium truncate">${escapeHtml(book.title)}</div>
               <div class="text-[11px] opacity-60 flex items-center justify-between mt-1">
                 <span class="truncate">${escapeHtml(book.author)}</span>
-                <span class="font-mono ml-1 flex-shrink-0">${book.chapters.length}章</span>
+                <span class="font-mono ml-1 flex-shrink-0">${chapterCount}章</span>
               </div>
             </div>
+            ${deleteBtn}
           </div>
         `;
       }).join('');
     }
 
-    function selectBookById(id) {
+    async function selectBookById(id) {
       const target = state.bookshelf.find(b => b.id === id);
       if (target) {
-        loadBook(target);
+        await openBookFromBookshelf(target);
         switchSidebarTab('toc');
         closeSidebarOnMobile();
       }
@@ -3164,7 +3520,7 @@
 
     function applyTheme(theme) {
       state.theme = theme;
-      localStorage.setItem('chatreader_theme', theme);
+      persistSetting('chatreader_theme', theme);
       const htmlEl = document.documentElement;
       const themeMeta = document.getElementById('themeColorMeta');
       const settingsThemeStatus = document.getElementById('settingsThemeStatus');
@@ -3181,7 +3537,7 @@
 
     function setFontFamily(fontKey) {
       state.fontFamily = fontKey;
-      localStorage.setItem('chatreader_font', fontKey);
+      persistSetting('chatreader_font', fontKey);
       updateFontButtonsUI();
       renderCurrentChapter();
     }
@@ -3218,7 +3574,7 @@
       const nextSize = Math.min(32, Math.max(13, state.fontSize + delta));
       if (nextSize === state.fontSize) return;
       state.fontSize = nextSize;
-      localStorage.setItem('chatreader_fontsize', String(nextSize));
+      persistSetting('chatreader_fontsize', String(nextSize));
       updateFontSizeLabelsUI();
       renderCurrentChapter();
     }
@@ -3227,7 +3583,7 @@
       if (state.readMode === mode) return;
       saveReadingProgress();
       state.readMode = mode;
-      localStorage.setItem('chatreader_mode', mode);
+      persistSetting('chatreader_mode', mode);
       updateModeButtonsUI();
       updatePageProgressBar();
       renderCurrentChapter();
@@ -3250,7 +3606,7 @@
 
     function toggleChatStyle() {
       state.chatBubbleStyle = !state.chatBubbleStyle;
-      localStorage.setItem('chatreader_bubble', String(state.chatBubbleStyle));
+      persistSetting('chatreader_bubble', String(state.chatBubbleStyle));
       updateChatBubbleStatusUI();
       if (state.readMode === 'scroll') {
         renderCurrentChapter();
