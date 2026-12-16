@@ -326,15 +326,16 @@
 
       <!-- 2. 切页模式视图 (Paginated Mode) -->
       <div id="paginatedModeWrapper" class="hidden flex-1 relative overflow-hidden px-4 sm:px-14 pt-3 sm:pt-4 pb-32 flex items-center justify-center select-text" style="padding-bottom: 210px;">
-        <div onclick="turnPage(-1)" title="上一页 (←)" class="absolute left-0 top-0 bottom-28 w-12 sm:w-16 z-10 cursor-pointer group flex items-center justify-start pl-2 sm:pl-3">
-          <div class="p-2 rounded-full bg-black/5 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
-            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-          </div>
+        <!-- 仅桌面端在左右留白处显示轻量翻页按钮，不遮挡正文文字，保证两侧文字可自由选中 -->
+        <div class="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
+          <button type="button" onclick="turnPage(-1)" title="上一页 (←)" aria-label="上一页" class="pointer-events-auto p-2 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 opacity-40 hover:opacity-100 transition-opacity">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+          </button>
         </div>
-        <div onclick="turnPage(1)" title="下一页 (→)" class="absolute right-0 top-0 bottom-28 w-12 sm:w-16 z-10 cursor-pointer group flex items-center justify-end pr-2 sm:pr-3">
-          <div class="p-2 rounded-full bg-black/5 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
-            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-          </div>
+        <div class="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
+          <button type="button" onclick="turnPage(1)" title="下一页 (→)" aria-label="下一页" class="pointer-events-auto p-2 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 opacity-40 hover:opacity-100 transition-opacity">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+          </button>
         </div>
 
         <div id="pageViewport" class="w-full max-w-4xl h-full overflow-hidden relative">
@@ -1142,20 +1143,48 @@
       applyMobileDockUI();
     }
 
+    let readerPointerDownInfo = null;
+
+    function handleReaderPointerDown(e) {
+      const sel = window.getSelection();
+      readerPointerDownInfo = {
+        x: e.clientX,
+        y: e.clientY,
+        time: Date.now(),
+        hadSelection: Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
+      };
+    }
+
     function handleReaderCenterTap(e) {
-      if (!isCompactMobileViewport()) return;
-      // 点击链接、按钮、输入框或正在选中文字时不触发底部栏切换
+      // 点击链接、按钮、输入框时不触发区域点击行为
       if (e.target.closest && e.target.closest('a, button, input, select, label, [onclick]')) return;
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+      // 如果是拖拽选字、长按选词或点击取消已有选区，不触发翻页或呼出底部栏
+      if (readerPointerDownInfo) {
+        const dx = Math.abs(e.clientX - readerPointerDownInfo.x);
+        const dy = Math.abs(e.clientY - readerPointerDownInfo.y);
+        const elapsed = Date.now() - readerPointerDownInfo.time;
+        if (readerPointerDownInfo.hadSelection || dx > 10 || dy > 10 || elapsed > 380) {
+          readerPointerDownInfo = null;
+          return;
+        }
+      }
 
       const readerArea = document.getElementById('readerArea');
       if (!readerArea) return;
       const rect = readerArea.getBoundingClientRect();
       if (!rect.width) return;
       const ratioX = (e.clientX - rect.left) / rect.width;
+
       if (ratioX >= 0.22 && ratioX <= 0.78) {
-        toggleMobileDock();
+        if (isCompactMobileViewport()) {
+          toggleMobileDock();
+        }
+      } else if (state.readMode === 'paginated' && isCompactMobileViewport()) {
+        // 移动端切页模式下：轻点左右两侧可翻页，同时完全不遮挡长按选字
+        turnPage(ratioX < 0.22 ? -1 : 1);
       }
     }
 
@@ -1175,6 +1204,7 @@
       await restoreSavedBookshelfAndOpenLast(savedSettings);
 
       const readerArea = document.getElementById('readerArea');
+      readerArea.addEventListener('pointerdown', handleReaderPointerDown, { passive: true });
       readerArea.addEventListener('click', handleReaderInternalLinkClick);
       readerArea.addEventListener('click', handleReaderCenterTap);
 
