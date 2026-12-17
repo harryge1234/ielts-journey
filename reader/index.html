@@ -91,11 +91,18 @@
       --reader-accent-rgb: 62 142 99;
     }
 
-    /* iOS 视口高度、安全区域与触控基础适配 */
-    html, body {
-      height: 100vh;
-      height: 100dvh;
-      min-height: -webkit-fill-available;
+    /* iOS 视口高度、安全区域与触控基础适配（fixed inset:0 同时兼容 Safari 动态地址栏与 iOS 桌面 PWA 底部安全区全屏铺满） */
+    html {
+      height: 100%;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
       overscroll-behavior: none;
       -webkit-text-size-adjust: 100%;
     }
@@ -236,6 +243,7 @@
     html[data-reader-theme="night"],
     html[data-reader-theme="night"] body {
       background-color: #101317 !important;
+      background-image: linear-gradient(180deg, #101317 0%, #15191f 55%, #0b0d10 100%);
       color: #c6cdd5;
     }
     html[data-reader-theme="night"] #sidebar {
@@ -272,6 +280,7 @@
     html[data-reader-theme="sunset"],
     html[data-reader-theme="sunset"] body {
       background-color: #e7dfd9 !important;
+      background-image: linear-gradient(180deg, #e7dfd9 0%, #efe4dc 14%, #f8ede3 36%, #f9ede0 68%, #f6dec4 85%, #efbc8a 95%, #e59e68 100%);
       color: #241f1c;
     }
     html[data-reader-theme="sunset"] #sidebar {
@@ -295,6 +304,7 @@
     html[data-reader-theme="jade"],
     html[data-reader-theme="jade"] body {
       background-color: #ebf6ec !important;
+      background-image: linear-gradient(180deg, #ebf6ec 0%, #e1f1e3 48%, #dcf0df 100%);
       color: #1c261e;
     }
     html[data-reader-theme="jade"] #sidebar {
@@ -374,7 +384,7 @@
     }
   </style>
 </head>
-<body class="text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
+<body class="text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden flex transition-colors duration-200">
 
   <!-- 隐藏的文件上传 Input -->
   <input type="file" id="fileInput" accept=".epub,application/epub+zip,.pdf,application/pdf,.txt,text/plain,.md,text/markdown,.html,.htm,text/html" class="hidden" multiple />
