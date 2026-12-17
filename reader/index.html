@@ -1,14 +1,30 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN" class="dark" data-reader-theme="night">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="appleStatusBarMeta">
   <meta name="apple-mobile-web-app-title" content="ChatReader">
-  <meta name="theme-color" content="#212121" id="themeColorMeta">
+  <meta name="theme-color" content="#101317" id="themeColorMeta">
   <meta name="format-detection" content="telephone=no, email=no, address=no">
   <title>ChatReader - ChatGPT 风格电子书阅读器</title>
+  <script>
+    // 首帧同步设置主题与状态栏颜色，防止 iOS 状态栏首屏闪白或断层
+    (function () {
+      try {
+        var raw = localStorage.getItem('chatreader_theme') || 'night';
+        var t = raw === 'dark' ? 'night' : (raw === 'light' ? 'sunset' : raw);
+        if (t !== 'night' && t !== 'sunset' && t !== 'jade') t = 'night';
+        var colors = { night: '#101317', sunset: '#e7dfd9', jade: '#ebf6ec' };
+        document.documentElement.setAttribute('data-reader-theme', t);
+        if (t === 'night') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', colors[t]);
+      } catch (_) {}
+    })();
+  </script>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -210,8 +226,9 @@
     #readerMain::after { opacity: 0; }
 
     /* 主题 1：星夜雪山 (night) */
+    html[data-reader-theme="night"],
     html[data-reader-theme="night"] body {
-      background-color: #111418;
+      background-color: #101317 !important;
       color: #c6cdd5;
     }
     html[data-reader-theme="night"] #sidebar {
@@ -238,15 +255,16 @@
       background-size: 100% 100%;
     }
     html[data-reader-theme="night"] #readerHeader {
-      background: linear-gradient(180deg, rgba(16, 19, 23, 0.88) 0%, rgba(16, 19, 23, 0.45) 75%, transparent 100%);
+      background: transparent;
     }
     html[data-reader-theme="night"] .reader-content {
       color: #c6cdd5;
     }
 
     /* 主题 2：暖霞日落 (sunset) */
+    html[data-reader-theme="sunset"],
     html[data-reader-theme="sunset"] body {
-      background-color: #f6ebe0;
+      background-color: #e7dfd9 !important;
       color: #241f1c;
     }
     html[data-reader-theme="sunset"] #sidebar {
@@ -256,19 +274,20 @@
     html[data-reader-theme="sunset"] #readerMain {
       background:
         radial-gradient(ellipse 120% 20% at 50% 100%, rgba(235, 146, 82, 0.48) 0%, rgba(244, 185, 130, 0.22) 52%, transparent 100%),
-        linear-gradient(180deg, #e7dfd9 0%, #efe4dc 12%, #f8ede3 34%, #f9ede0 68%, #f6dec4 85%, #efbc8a 95%, #e59e68 100%);
+        linear-gradient(180deg, #e7dfd9 0%, #efe4dc 14%, #f8ede3 36%, #f9ede0 68%, #f6dec4 85%, #efbc8a 95%, #e59e68 100%);
       color: #241f1c;
     }
     html[data-reader-theme="sunset"] #readerHeader {
-      background: linear-gradient(180deg, rgba(231, 223, 217, 0.88) 0%, rgba(231, 223, 217, 0.42) 75%, transparent 100%);
+      background: transparent;
     }
     html[data-reader-theme="sunset"] .reader-content {
       color: #241f1c;
     }
 
     /* 主题 3：青宣水彩 (jade) */
+    html[data-reader-theme="jade"],
     html[data-reader-theme="jade"] body {
-      background-color: #e6f4e7;
+      background-color: #ebf6ec !important;
       color: #1c261e;
     }
     html[data-reader-theme="jade"] #sidebar {
@@ -291,7 +310,7 @@
       background-size: 220px 220px;
     }
     html[data-reader-theme="jade"] #readerHeader {
-      background: linear-gradient(180deg, rgba(235, 246, 236, 0.88) 0%, rgba(235, 246, 236, 0.4) 75%, transparent 100%);
+      background: transparent;
     }
     html[data-reader-theme="jade"] .reader-content {
       color: #1c261e;
@@ -314,7 +333,7 @@
     }
   </style>
 </head>
-<body class="bg-gpt-lightBg dark:bg-gpt-darkBg text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
+<body class="text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
 
   <!-- 隐藏的文件上传 Input -->
   <input type="file" id="fileInput" accept=".epub,application/epub+zip,.txt,text/plain,.md,text/markdown,.html,.htm,text/html" class="hidden" multiple />
@@ -401,7 +420,7 @@
   <main id="readerMain" class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden safe-x">
     
     <!-- 顶部导航栏 -->
-    <header id="readerHeader" class="safe-top flex-shrink-0 border-b border-transparent backdrop-blur-sm z-20 select-none">
+    <header id="readerHeader" class="safe-top flex-shrink-0 border-b border-transparent z-20 select-none">
       <div class="h-14 flex items-center justify-between px-3 sm:px-4">
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <!-- 展开侧边栏按钮 -->
@@ -4237,8 +4256,14 @@
         htmlEl.classList.remove('dark');
       }
 
-      const themeMeta = document.getElementById('themeColorMeta');
-      if (themeMeta) themeMeta.setAttribute('content', cfg.metaColor);
+      // 重建 <meta name="theme-color"> 强制 iOS Safari 立即重绘顶部状态栏，避免切主题后状态栏颜色滞留或断层
+      const oldMeta = document.getElementById('themeColorMeta');
+      if (oldMeta) oldMeta.remove();
+      const newMeta = document.createElement('meta');
+      newMeta.id = 'themeColorMeta';
+      newMeta.name = 'theme-color';
+      newMeta.content = cfg.metaColor;
+      document.head.appendChild(newMeta);
 
       const settingsThemeStatus = document.getElementById('settingsThemeStatus');
       if (settingsThemeStatus) settingsThemeStatus.textContent = cfg.fullName;
