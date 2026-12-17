@@ -175,6 +175,128 @@
       background: rgba(16, 163, 127, 0.08);
       transition: background 0.25s ease;
     }
+
+    /* ==================== 三种阅读主题：星夜 / 暖霞 / 青宣 ==================== */
+    #readerMain {
+      position: relative;
+      isolation: isolate;
+      transition: background 0.35s ease, color 0.25s ease;
+    }
+    #readerMain::before,
+    #readerMain::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.35s ease;
+    }
+    #readerMain::before { opacity: 0; }
+    #readerMain::after { opacity: 0; }
+
+    /* 主题 1：星夜雪山 (night) */
+    html[data-reader-theme="night"] body {
+      background-color: #111418;
+      color: #c6cdd5;
+    }
+    html[data-reader-theme="night"] #sidebar {
+      background-color: #13171c;
+      border-color: #252b33;
+    }
+    html[data-reader-theme="night"] #readerMain {
+      background: linear-gradient(180deg, #101317 0%, #15191f 55%, #111419 100%);
+      color: #c6cdd5;
+    }
+    html[data-reader-theme="night"] #readerMain::before {
+      opacity: 0.72;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='%23dbe4ee'%3E%3Ccircle cx='28' cy='42' r='0.8' opacity='0.42'/%3E%3Ccircle cx='96' cy='18' r='0.6' opacity='0.28'/%3E%3Ccircle cx='164' cy='64' r='0.9' opacity='0.36'/%3E%3Ccircle cx='248' cy='34' r='0.7' opacity='0.32'/%3E%3Ccircle cx='298' cy='82' r='0.6' opacity='0.26'/%3E%3Ccircle cx='54' cy='128' r='0.7' opacity='0.3'/%3E%3Ccircle cx='132' cy='112' r='0.5' opacity='0.24'/%3E%3Ccircle cx='212' cy='144' r='0.8' opacity='0.38'/%3E%3Ccircle cx='278' cy='168' r='0.6' opacity='0.26'/%3E%3Ccircle cx='18' cy='214' r='0.6' opacity='0.32'/%3E%3Ccircle cx='86' cy='198' r='0.9' opacity='0.35'/%3E%3Ccircle cx='158' cy='238' r='0.6' opacity='0.25'/%3E%3Ccircle cx='236' cy='218' r='0.7' opacity='0.34'/%3E%3Ccircle cx='304' cy='256' r='0.8' opacity='0.3'/%3E%3Ccircle cx='44' cy='286' r='0.5' opacity='0.24'/%3E%3Ccircle cx='122' cy='298' r='0.7' opacity='0.28'/%3E%3Ccircle cx='198' cy='284' r='0.6' opacity='0.22'/%3E%3Ccircle cx='268' cy='302' r='0.8' opacity='0.32'/%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 320px 320px;
+    }
+    html[data-reader-theme="night"] #readerMain::after {
+      opacity: 0.95;
+      top: auto;
+      height: 118px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 160' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23232a32' stop-opacity='0.65'/%3E%3Cstop offset='100%25' stop-color='%23090b0d' stop-opacity='0.98'/%3E%3C/linearGradient%3E%3ClinearGradient id='snow' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23b6c0ca' stop-opacity='0.48'/%3E%3Cstop offset='100%25' stop-color='%23181d22' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 160 L0 128 L75 110 L145 122 L225 94 L310 116 L390 78 L455 34 L525 88 L610 112 L695 84 L758 106 L800 96 L800 160 Z' fill='url(%23g1)'/%3E%3Cpath d='M455 34 L486 72 L468 78 L452 62 L438 82 L420 74 Z' fill='url(%23snow)'/%3E%3Cpath d='M225 94 L250 112 L232 114 L216 106 L204 116 Z' fill='url(%23snow)' opacity='0.65'/%3E%3Cpath d='M695 84 L722 104 L702 106 L686 96 L672 108 Z' fill='url(%23snow)' opacity='0.55'/%3E%3Cpath d='M0 160 L0 140 L95 126 L185 138 L280 118 L365 134 L465 92 L555 128 L650 114 L745 132 L800 122 L800 160 Z' fill='%230b0d10' opacity='0.88'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      background-size: 100% 100%;
+    }
+    html[data-reader-theme="night"] #readerHeader {
+      background: linear-gradient(180deg, rgba(16, 19, 23, 0.88) 0%, rgba(16, 19, 23, 0.45) 75%, transparent 100%);
+    }
+    html[data-reader-theme="night"] .reader-content {
+      color: #c6cdd5;
+    }
+
+    /* 主题 2：暖霞日落 (sunset) */
+    html[data-reader-theme="sunset"] body {
+      background-color: #f6ebe0;
+      color: #241f1c;
+    }
+    html[data-reader-theme="sunset"] #sidebar {
+      background-color: #f4ebe3;
+      border-color: #e4d6c9;
+    }
+    html[data-reader-theme="sunset"] #readerMain {
+      background:
+        radial-gradient(ellipse 120% 20% at 50% 100%, rgba(235, 146, 82, 0.48) 0%, rgba(244, 185, 130, 0.22) 52%, transparent 100%),
+        linear-gradient(180deg, #e7dfd9 0%, #efe4dc 12%, #f8ede3 34%, #f9ede0 68%, #f6dec4 85%, #efbc8a 95%, #e59e68 100%);
+      color: #241f1c;
+    }
+    html[data-reader-theme="sunset"] #readerHeader {
+      background: linear-gradient(180deg, rgba(231, 223, 217, 0.88) 0%, rgba(231, 223, 217, 0.42) 75%, transparent 100%);
+    }
+    html[data-reader-theme="sunset"] .reader-content {
+      color: #241f1c;
+    }
+
+    /* 主题 3：青宣水彩 (jade) */
+    html[data-reader-theme="jade"] body {
+      background-color: #e6f4e7;
+      color: #1c261e;
+    }
+    html[data-reader-theme="jade"] #sidebar {
+      background-color: #eaf5eb;
+      border-color: #cfe3d1;
+    }
+    html[data-reader-theme="jade"] #readerMain {
+      background:
+        radial-gradient(ellipse 75% 42% at 15% 18%, rgba(201, 234, 206, 0.65) 0%, transparent 72%),
+        radial-gradient(ellipse 68% 45% at 88% 36%, rgba(214, 240, 217, 0.55) 0%, transparent 70%),
+        radial-gradient(ellipse 80% 48% at 24% 78%, rgba(196, 231, 202, 0.62) 0%, transparent 74%),
+        radial-gradient(ellipse 70% 40% at 84% 88%, rgba(206, 236, 210, 0.52) 0%, transparent 72%),
+        linear-gradient(180deg, #ebf6ec 0%, #e1f1e3 48%, #dcf0df 100%);
+      color: #1c261e;
+    }
+    html[data-reader-theme="jade"] #readerMain::before {
+      opacity: 0.24;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 220px 220px;
+    }
+    html[data-reader-theme="jade"] #readerHeader {
+      background: linear-gradient(180deg, rgba(235, 246, 236, 0.88) 0%, rgba(235, 246, 236, 0.4) 75%, transparent 100%);
+    }
+    html[data-reader-theme="jade"] .reader-content {
+      color: #1c261e;
+    }
+
+    /* 主题预览小卡片样式 */
+    .theme-swatch-night {
+      background:
+        radial-gradient(circle at 22% 28%, rgba(255,255,255,0.5) 0.5px, transparent 1px),
+        radial-gradient(circle at 72% 20%, rgba(255,255,255,0.4) 0.5px, transparent 1px),
+        linear-gradient(180deg, #101317 0%, #171d24 68%, #0a0c0f 100%);
+    }
+    .theme-swatch-sunset {
+      background: linear-gradient(180deg, #e7dfd9 0%, #f8ede3 52%, #f4cfa9 82%, #e69f68 100%);
+    }
+    .theme-swatch-jade {
+      background:
+        radial-gradient(circle at 25% 25%, rgba(196, 232, 202, 0.8) 0%, transparent 65%),
+        linear-gradient(180deg, #ebf6ec 0%, #dcf0df 100%);
+    }
   </style>
 </head>
 <body class="bg-gpt-lightBg dark:bg-gpt-darkBg text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
@@ -261,32 +383,32 @@
   </aside>
 
   <!-- ==================== 主阅读视图区域 ==================== -->
-  <main class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden safe-x">
+  <main id="readerMain" class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden safe-x">
     
     <!-- 顶部导航栏 -->
-    <header class="safe-top flex-shrink-0 border-b border-transparent bg-gpt-lightBg/85 dark:bg-gpt-darkBg/85 backdrop-blur-md z-20 select-none">
+    <header id="readerHeader" class="safe-top flex-shrink-0 border-b border-transparent backdrop-blur-sm z-20 select-none">
       <div class="h-14 flex items-center justify-between px-3 sm:px-4">
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <!-- 展开侧边栏按钮 -->
-        <button id="openSidebarBtn" onclick="toggleSidebar()" aria-label="打开目录侧边栏" class="p-2.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-gray-500 dark:text-gray-400 flex-shrink-0">
+        <button id="openSidebarBtn" onclick="toggleSidebar()" aria-label="打开目录侧边栏" class="p-2.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-gray-600 dark:text-gray-400 flex-shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
         </button>
 
         <!-- 书籍名称标题 -->
-        <div onclick="document.getElementById('fileInput').click()" class="group flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover cursor-pointer transition-colors min-w-0 max-w-[60vw] sm:max-w-xl">
+        <div onclick="document.getElementById('fileInput').click()" class="group flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors min-w-0 max-w-[56vw] sm:max-w-xl">
           <img id="headerMiniCover" src="" alt="封面" class="w-5 h-6 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0" />
           <span id="bookTitleHeader" class="font-semibold text-sm sm:text-base truncate">ChatReader 4o</span>
-          <span id="chapterTitleHeader" class="text-xs text-gray-400 dark:text-gray-500 truncate hidden sm:inline">— 示例图书</span>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+          <span id="chapterTitleHeader" class="text-xs opacity-60 truncate hidden sm:inline">— 示例图书</span>
+          <svg class="w-4 h-4 opacity-50 group-hover:opacity-90 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
         </div>
       </div>
 
       <!-- 右上角快捷工具 -->
-      <div class="flex items-center gap-1 flex-shrink-0">
-        <span id="readingProgressBadge" class="text-xs text-gray-400 dark:text-gray-500 mr-2 font-mono hidden sm:inline">1 / 3 章</span>
-        <button onclick="toggleTheme()" id="themeToggleBtn" title="切换浅色/深色模式" class="p-2.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-gray-600 dark:text-gray-300 transition-colors">
-          <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-          <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <span id="readingProgressBadge" class="text-xs opacity-60 mr-1.5 font-mono hidden sm:inline">1 / 3 章</span>
+        <button onclick="toggleTheme()" id="themeToggleBtn" title="切换阅读主题（星夜 / 暖霞 / 青宣）" class="h-8 px-2.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center gap-1.5 text-xs font-medium transition-colors">
+          <span id="headerThemeDot" class="w-3 h-3 rounded-full border border-black/15 dark:border-white/25 theme-swatch-night"></span>
+          <span id="headerThemeLabel">星夜</span>
         </button>
       </div>
       </div>
@@ -310,7 +432,7 @@
     </div>
 
     <!-- ==================== 核心阅读容器 ==================== -->
-    <div id="readerArea" class="flex-1 relative overflow-hidden flex flex-col">
+    <div id="readerArea" class="flex-1 relative overflow-hidden flex flex-col z-10">
       
       <!-- 1. 滚动模式视图 (Scroll Mode) -->
       <div id="scrollModeWrapper" class="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-40 scroll-smooth" style="padding-bottom: 190px;">
@@ -351,7 +473,7 @@
     </div>
 
     <!-- ==================== 底部 ChatGPT 胶囊控制栏 (Prompt Dock) ==================== -->
-    <div id="readerPromptDock" class="absolute bottom-0 left-0 right-0 pt-3 sm:pt-4 safe-bottom-dock px-3 sm:px-4 z-20 pointer-events-none transition-colors duration-200 sm:bg-gradient-to-t sm:from-gpt-lightBg sm:via-gpt-lightBg/95 sm:to-transparent sm:dark:from-gpt-darkBg sm:dark:via-gpt-darkBg/95">
+    <div id="readerPromptDock" class="absolute bottom-0 left-0 right-0 pt-3 sm:pt-4 safe-bottom-dock px-3 sm:px-4 z-20 pointer-events-none transition-colors duration-200">
       <div class="max-w-3xl mx-auto">
 
         <!-- 划词朗读悬浮条（选中文本时自动浮现，独立于移动端隐藏状态） -->
@@ -526,10 +648,26 @@
               </div>
             </div>
 
-            <!-- 主题外观 -->
-            <div class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer" onclick="toggleTheme()">
-              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">深色 / 浅色模式</span>
-              <span id="settingsThemeStatus" class="px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium">深色</span>
+            <!-- 阅读主题（星夜 / 暖霞 / 青宣） -->
+            <div class="p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-200">阅读主题</span>
+                <span id="settingsThemeStatus" class="text-[11px] text-gpt-accent font-medium">星夜</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" id="themeCard-night" onclick="applyTheme('night')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
+                  <div class="w-full h-11 rounded-lg theme-swatch-night border border-white/10 flex items-center justify-center text-[11px] text-[#c6cdd5] font-serif-sc shadow-inner">星夜</div>
+                  <span class="text-[11px] text-gray-600 dark:text-gray-300">星夜雪山</span>
+                </button>
+                <button type="button" id="themeCard-sunset" onclick="applyTheme('sunset')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
+                  <div class="w-full h-11 rounded-lg theme-swatch-sunset border border-black/10 flex items-center justify-center text-[11px] text-[#241f1c] font-serif-sc shadow-inner">暖霞</div>
+                  <span class="text-[11px] text-gray-600 dark:text-gray-300">暖霞日落</span>
+                </button>
+                <button type="button" id="themeCard-jade" onclick="applyTheme('jade')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
+                  <div class="w-full h-11 rounded-lg theme-swatch-jade border border-black/10 flex items-center justify-center text-[11px] text-[#1c261e] font-serif-sc shadow-inner">青宣</div>
+                  <span class="text-[11px] text-gray-600 dark:text-gray-300">青宣水彩</span>
+                </button>
+              </div>
             </div>
 
             <!-- 对话气泡外观 -->
@@ -3829,26 +3967,61 @@
       }
     }
 
+    const READER_THEMES = {
+      night: { name: '星夜', fullName: '星夜雪山', isDark: true, metaColor: '#101317', swatchClass: 'theme-swatch-night' },
+      sunset: { name: '暖霞', fullName: '暖霞日落', isDark: false, metaColor: '#e7dfd9', swatchClass: 'theme-swatch-sunset' },
+      jade: { name: '青宣', fullName: '青宣水彩', isDark: false, metaColor: '#ebf6ec', swatchClass: 'theme-swatch-jade' }
+    };
+    const READER_THEME_ORDER = ['night', 'sunset', 'jade'];
+
+    function normalizeReaderTheme(theme) {
+      if (theme === 'dark') return 'night';
+      if (theme === 'light') return 'sunset';
+      return READER_THEMES[theme] ? theme : 'night';
+    }
+
     function toggleTheme() {
-      const next = state.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+      const current = normalizeReaderTheme(state.theme);
+      const nextIdx = (READER_THEME_ORDER.indexOf(current) + 1) % READER_THEME_ORDER.length;
+      applyTheme(READER_THEME_ORDER[nextIdx]);
     }
 
     function applyTheme(theme) {
-      state.theme = theme;
-      persistSetting('chatreader_theme', theme);
+      const normalized = normalizeReaderTheme(theme);
+      const cfg = READER_THEMES[normalized];
+      state.theme = normalized;
+      persistSetting('chatreader_theme', normalized);
+
       const htmlEl = document.documentElement;
-      const themeMeta = document.getElementById('themeColorMeta');
-      const settingsThemeStatus = document.getElementById('settingsThemeStatus');
-      if (theme === 'dark') {
+      htmlEl.setAttribute('data-reader-theme', normalized);
+      if (cfg.isDark) {
         htmlEl.classList.add('dark');
-        if (themeMeta) themeMeta.setAttribute('content', '#212121');
-        if (settingsThemeStatus) settingsThemeStatus.textContent = '深色';
       } else {
         htmlEl.classList.remove('dark');
-        if (themeMeta) themeMeta.setAttribute('content', '#ffffff');
-        if (settingsThemeStatus) settingsThemeStatus.textContent = '浅色';
       }
+
+      const themeMeta = document.getElementById('themeColorMeta');
+      if (themeMeta) themeMeta.setAttribute('content', cfg.metaColor);
+
+      const settingsThemeStatus = document.getElementById('settingsThemeStatus');
+      if (settingsThemeStatus) settingsThemeStatus.textContent = cfg.fullName;
+
+      const headerDot = document.getElementById('headerThemeDot');
+      const headerLabel = document.getElementById('headerThemeLabel');
+      if (headerDot) headerDot.className = `w-3 h-3 rounded-full border border-black/15 dark:border-white/25 ${cfg.swatchClass}`;
+      if (headerLabel) headerLabel.textContent = cfg.name;
+
+      READER_THEME_ORDER.forEach(key => {
+        const card = document.getElementById(`themeCard-${key}`);
+        if (!card) return;
+        if (key === normalized) {
+          card.classList.add('border-gpt-accent', 'ring-2', 'ring-gpt-accent/30', 'bg-gpt-accent/5');
+          card.classList.remove('border-gpt-lightBorder', 'dark:border-gpt-darkBorder');
+        } else {
+          card.classList.remove('border-gpt-accent', 'ring-2', 'ring-gpt-accent/30', 'bg-gpt-accent/5');
+          card.classList.add('border-gpt-lightBorder', 'dark:border-gpt-darkBorder');
+        }
+      });
     }
 
     function setFontFamily(fontKey) {
