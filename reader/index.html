@@ -44,7 +44,7 @@
               lightSidebar: '#f9f9f9',
               lightHover: '#ececec',
               lightBorder: '#e5e5e5',
-              accent: '#10a37f'
+              accent: 'rgb(var(--reader-accent-rgb) / <alpha-value>)'
             }
           }
         }
@@ -53,6 +53,21 @@
   </script>
 
   <style>
+    /* 主题自适应主色变量（星夜 / 暖霞 / 青宣） */
+    :root {
+      --reader-accent-rgb: 122 162 196;
+      --reader-accent: rgb(var(--reader-accent-rgb));
+    }
+    html[data-reader-theme="night"] {
+      --reader-accent-rgb: 122 162 196;
+    }
+    html[data-reader-theme="sunset"] {
+      --reader-accent-rgb: 200 114 70;
+    }
+    html[data-reader-theme="jade"] {
+      --reader-accent-rgb: 62 142 99;
+    }
+
     /* iOS 视口高度、安全区域与触控基础适配 */
     html, body {
       height: 100vh;
@@ -133,7 +148,7 @@
       display: block;
     }
     .reader-content blockquote {
-      border-left: 3px solid #10a37f;
+      border-left: 3px solid rgb(var(--reader-accent-rgb));
       padding-left: 1rem;
       opacity: 0.85;
       margin: 1.25rem 0;
@@ -141,16 +156,16 @@
 
     /* TTS 跟读高亮：优先使用 CSS Custom Highlight，不改写正文 DOM */
     ::highlight(tts-active-word) {
-      background: rgba(16, 163, 127, 0.28);
+      background: rgb(var(--reader-accent-rgb) / 0.28);
       color: inherit;
       text-decoration: underline;
-      text-decoration-color: rgba(16, 163, 127, 0.85);
+      text-decoration-color: rgb(var(--reader-accent-rgb) / 0.85);
       text-decoration-thickness: 2px;
       text-underline-offset: 3px;
     }
     .tts-active-sentence {
-      background: rgba(16, 163, 127, 0.12);
-      box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.12);
+      background: rgb(var(--reader-accent-rgb) / 0.14);
+      box-shadow: 0 0 0 3px rgb(var(--reader-accent-rgb) / 0.14);
       border-radius: 4px;
       transition: background-color 120ms ease;
     }
@@ -169,10 +184,10 @@
       max-height: 65vh;
     }
     .reader-anchor-target {
-      outline: 2px solid rgba(16, 163, 127, 0.45);
+      outline: 2px solid rgb(var(--reader-accent-rgb) / 0.45);
       outline-offset: 4px;
       border-radius: 3px;
-      background: rgba(16, 163, 127, 0.08);
+      background: rgb(var(--reader-accent-rgb) / 0.1);
       transition: background 0.25s ease;
     }
 
@@ -312,7 +327,7 @@
     
     <!-- 顶部新建/导入按钮 -->
     <div class="p-3 flex items-center justify-between gap-2">
-      <button onclick="document.getElementById('fileInput').click()" class="flex-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-gpt-darkHover hover:bg-gpt-lightHover dark:hover:bg-[#383838] border border-gpt-lightBorder dark:border-gpt-darkBorder shadow-sm transition-all">
+      <button onclick="document.getElementById('fileInput').click()" class="flex-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] sm:text-sm font-medium bg-white dark:bg-gpt-darkHover hover:bg-gpt-lightHover dark:hover:bg-[#383838] border border-gpt-lightBorder dark:border-gpt-darkBorder shadow-sm transition-all">
         <svg class="w-4 h-4 text-gpt-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
         <span>打开本地电子书</span>
       </button>
@@ -326,11 +341,11 @@
       <div onclick="selectChapter(0)" title="点击查看封面" class="p-2.5 rounded-xl bg-white dark:bg-gpt-darkBg border border-gpt-lightBorder dark:border-gpt-darkBorder flex items-center gap-3 cursor-pointer hover:border-gpt-accent/60 transition-all shadow-sm group">
         <img id="sidebarBookCover" src="" alt="封面" class="w-11 h-15 object-cover rounded-md shadow border border-black/10 dark:border-white/10 flex-shrink-0 bg-gray-100 dark:bg-gpt-darkHover group-hover:scale-105 transition-transform" />
         <div class="min-w-0 flex-1">
-          <div id="sidebarBookTitle" class="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">加载中...</div>
-          <div id="sidebarBookAuthor" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">未知作者</div>
+          <div id="sidebarBookTitle" class="text-sm sm:text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">加载中...</div>
+          <div id="sidebarBookAuthor" class="text-xs sm:text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">未知作者</div>
           <div class="mt-1.5 flex items-center gap-1.5">
-            <span id="formatBadge" class="px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent text-[10px] font-mono font-medium">EPUB</span>
-            <span class="text-[10px] text-gray-400 group-hover:text-gpt-accent transition-colors">查看封面 →</span>
+            <span id="formatBadge" class="px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent text-[11px] sm:text-[10px] font-mono font-medium">EPUB</span>
+            <span class="text-xs sm:text-[10px] text-gray-400 group-hover:text-gpt-accent transition-colors">查看封面 →</span>
           </div>
         </div>
       </div>
@@ -338,17 +353,17 @@
 
     <!-- 侧边栏 Tab 切换 (目录 / 书架) -->
     <div class="px-3 mb-2">
-      <div class="grid grid-cols-2 p-1 bg-gray-200/70 dark:bg-gpt-darkBg rounded-lg text-xs font-medium">
-        <button id="tabTocBtn" onclick="switchSidebarTab('toc')" class="py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all">章节目录</button>
-        <button id="tabBooksBtn" onclick="switchSidebarTab('books')" class="py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all">阅读历史</button>
+      <div class="grid grid-cols-2 p-1 bg-gray-200/70 dark:bg-gpt-darkBg rounded-lg text-sm sm:text-xs font-medium">
+        <button id="tabTocBtn" onclick="switchSidebarTab('toc')" class="py-2 sm:py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all">章节目录</button>
+        <button id="tabBooksBtn" onclick="switchSidebarTab('books')" class="py-2 sm:py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all">阅读历史</button>
       </div>
     </div>
 
     <!-- 目录搜索框 -->
     <div id="tocSearchWrap" class="px-3 mb-2">
       <div class="relative">
-        <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-        <input id="tocSearchInput" type="text" oninput="filterToc(this.value)" placeholder="搜索章节..." class="w-full pl-8 pr-3 py-1.5 text-base sm:text-xs rounded-lg bg-white dark:bg-gpt-darkBg border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent" />
+        <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input id="tocSearchInput" type="text" oninput="filterToc(this.value)" placeholder="搜索章节..." class="w-full pl-9 sm:pl-8 pr-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-lg bg-white dark:bg-gpt-darkBg border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent" />
       </div>
     </div>
 
@@ -361,8 +376,8 @@
     </div>
 
     <!-- 侧边栏底部：阅读与语音设置入口 + 样式开关 -->
-    <div class="p-3 safe-bottom-sidebar border-t border-gpt-lightBorder dark:border-gpt-darkBorder space-y-1.5 text-xs text-gray-500 dark:text-gray-400">
-      <button type="button" onclick="openSettingsPage()" class="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl bg-white dark:bg-gpt-darkBg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover border border-gpt-lightBorder dark:border-gpt-darkBorder text-gray-800 dark:text-gray-100 font-medium transition-colors shadow-sm">
+    <div class="p-3 safe-bottom-sidebar border-t border-gpt-lightBorder dark:border-gpt-darkBorder space-y-1.5 text-sm sm:text-xs text-gray-500 dark:text-gray-400">
+      <button type="button" onclick="openSettingsPage()" class="w-full flex items-center justify-between px-3 sm:px-2.5 py-3 sm:py-2.5 rounded-xl bg-white dark:bg-gpt-darkBg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover border border-gpt-lightBorder dark:border-gpt-darkBorder text-gray-800 dark:text-gray-100 font-medium transition-colors shadow-sm">
         <span class="flex items-center gap-2">
           <svg class="w-4 h-4 text-gpt-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
           <span>阅读与语音设置</span>
@@ -531,12 +546,12 @@
 
             <label class="hidden sm:flex h-8 px-2 rounded-lg bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400 flex-shrink-0" title="调整朗读速度">
               <span>语速</span>
-              <input id="ttsRateInput" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-16 accent-[#10a37f]" aria-label="朗读语速" />
+              <input id="ttsRateInput" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-16 accent-gpt-accent" aria-label="朗读语速" />
               <span id="ttsRateLabel" class="font-mono w-7 text-right">1.0x</span>
             </label>
 
             <label class="hidden sm:flex h-8 px-2 rounded-lg bg-white dark:bg-[#212121] border border-gray-200 dark:border-gpt-darkBorder items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400 cursor-pointer flex-shrink-0" title="当前章节结束后自动朗读下一章">
-              <input id="ttsContinuousInput" type="checkbox" onchange="setTTSContinuous(this.checked)" class="accent-[#10a37f]" />
+              <input id="ttsContinuousInput" type="checkbox" onchange="setTTSContinuous(this.checked)" class="accent-gpt-accent" />
               <span>连续朗读</span>
             </label>
           </div>
@@ -601,12 +616,12 @@
       <!-- 设置页顶部栏 -->
       <div class="safe-top bg-gpt-lightBg/95 dark:bg-[#242424]/95 backdrop-blur-md border-b border-gpt-lightBorder dark:border-gpt-darkBorder flex-shrink-0">
         <div class="h-14 px-3 sm:px-5 flex items-center justify-between">
-          <button type="button" onclick="closeSettingsPage()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-sm font-medium text-gpt-accent">
+          <button type="button" onclick="closeSettingsPage()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-[15px] sm:text-sm font-medium text-gpt-accent">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
             <span>返回阅读</span>
           </button>
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">阅读与语音设置</h3>
-          <button type="button" onclick="saveAzureTTSConfig(true)" class="px-3 py-1.5 rounded-lg bg-gpt-accent text-white text-xs font-medium hover:opacity-90">完成</button>
+          <h3 class="text-base sm:text-sm font-semibold text-gray-900 dark:text-white">阅读与语音设置</h3>
+          <button type="button" onclick="saveAzureTTSConfig(true)" class="px-3.5 py-1.5 rounded-lg bg-gpt-accent text-white text-sm sm:text-xs font-medium hover:opacity-90">完成</button>
         </div>
       </div>
 
@@ -615,65 +630,65 @@
 
         <!-- 分组 1：阅读排版 -->
         <section class="space-y-2">
-          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">阅读排版</h4>
+          <h4 class="px-1 text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-gray-400">阅读排版</h4>
           <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder divide-y divide-gpt-lightBorder dark:divide-gpt-darkBorder overflow-hidden">
 
             <!-- 字体 -->
-            <div class="p-3.5 space-y-2.5">
-              <div class="text-xs font-medium text-gray-700 dark:text-gray-200">正文字体</div>
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <button type="button" onclick="setFontFamily('serif')" id="settingsFontBtn-serif" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-serif-sc transition-all">思源宋体</button>
-                <button type="button" onclick="setFontFamily('hanchansong')" id="settingsFontBtn-hanchansong" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-hanchansong-sc transition-all">寒蝉活宋体</button>
-                <button type="button" onclick="setFontFamily('kaiti')" id="settingsFontBtn-kaiti" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-kaiti-sc transition-all">开源楷体</button>
-                <button type="button" onclick="setFontFamily('sans')" id="settingsFontBtn-sans" class="py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-sans-sc transition-all">思源黑体</button>
+            <div class="p-4 sm:p-3.5 space-y-2.5">
+              <div class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">正文字体</div>
+              <div class="grid grid-cols-2 gap-2.5 sm:gap-2 text-sm sm:text-xs">
+                <button type="button" onclick="setFontFamily('serif')" id="settingsFontBtn-serif" class="py-2.5 sm:py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-serif-sc transition-all">思源宋体</button>
+                <button type="button" onclick="setFontFamily('hanchansong')" id="settingsFontBtn-hanchansong" class="py-2.5 sm:py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-hanchansong-sc transition-all">寒蝉活宋体</button>
+                <button type="button" onclick="setFontFamily('kaiti')" id="settingsFontBtn-kaiti" class="py-2.5 sm:py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-kaiti-sc transition-all">开源楷体</button>
+                <button type="button" onclick="setFontFamily('sans')" id="settingsFontBtn-sans" class="py-2.5 sm:py-2 px-3 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder font-sans-sc transition-all">思源黑体</button>
               </div>
             </div>
 
             <!-- 字号 -->
-            <div class="px-3.5 py-3 flex items-center justify-between gap-3">
-              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">字体大小</span>
-              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-xs">
-                <button type="button" onclick="changeFontSize(-2)" class="px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A-</button>
-                <span id="settingsFontSizeLabel" class="px-2.5 text-xs font-mono text-gray-600 dark:text-gray-300">18px</span>
-                <button type="button" onclick="changeFontSize(2)" class="px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A+</button>
+            <div class="px-4 sm:px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3">
+              <span class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">字体大小</span>
+              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-sm sm:text-xs">
+                <button type="button" onclick="changeFontSize(-2)" class="px-4 sm:px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A-</button>
+                <span id="settingsFontSizeLabel" class="px-2.5 text-sm sm:text-xs font-mono text-gray-600 dark:text-gray-300">18px</span>
+                <button type="button" onclick="changeFontSize(2)" class="px-4 sm:px-3.5 py-1.5 rounded-full hover:text-gpt-accent font-bold">A+</button>
               </div>
             </div>
 
             <!-- 阅读模式 -->
-            <div class="px-3.5 py-3 flex items-center justify-between gap-3">
-              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">翻页模式</span>
-              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-xs">
-                <button type="button" onclick="setReadMode('scroll')" id="settingsModeBtn-scroll" class="px-3.5 py-1.5 rounded-full transition-all">滚动</button>
-                <button type="button" onclick="setReadMode('paginated')" id="settingsModeBtn-paginated" class="px-3.5 py-1.5 rounded-full transition-all">切页</button>
+            <div class="px-4 sm:px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3">
+              <span class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">翻页模式</span>
+              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-sm sm:text-xs">
+                <button type="button" onclick="setReadMode('scroll')" id="settingsModeBtn-scroll" class="px-4 sm:px-3.5 py-1.5 rounded-full transition-all">滚动</button>
+                <button type="button" onclick="setReadMode('paginated')" id="settingsModeBtn-paginated" class="px-4 sm:px-3.5 py-1.5 rounded-full transition-all">切页</button>
               </div>
             </div>
 
             <!-- 阅读主题（星夜 / 暖霞 / 青宣） -->
-            <div class="p-3.5 space-y-2.5">
+            <div class="p-4 sm:p-3.5 space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-gray-700 dark:text-gray-200">阅读主题</span>
-                <span id="settingsThemeStatus" class="text-[11px] text-gpt-accent font-medium">星夜</span>
+                <span class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">阅读主题</span>
+                <span id="settingsThemeStatus" class="text-xs sm:text-[11px] text-gpt-accent font-medium">星夜</span>
               </div>
               <div class="grid grid-cols-3 gap-2.5">
                 <button type="button" id="themeCard-night" onclick="applyTheme('night')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
-                  <div class="w-full h-11 rounded-lg theme-swatch-night border border-white/10 flex items-center justify-center text-[11px] text-[#c6cdd5] font-serif-sc shadow-inner">星夜</div>
-                  <span class="text-[11px] text-gray-600 dark:text-gray-300">星夜雪山</span>
+                  <div class="w-full h-12 sm:h-11 rounded-lg theme-swatch-night border border-white/10 flex items-center justify-center text-xs sm:text-[11px] text-[#c6cdd5] font-serif-sc shadow-inner">星夜</div>
+                  <span class="text-xs sm:text-[11px] text-gray-600 dark:text-gray-300">星夜雪山</span>
                 </button>
                 <button type="button" id="themeCard-sunset" onclick="applyTheme('sunset')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
-                  <div class="w-full h-11 rounded-lg theme-swatch-sunset border border-black/10 flex items-center justify-center text-[11px] text-[#241f1c] font-serif-sc shadow-inner">暖霞</div>
-                  <span class="text-[11px] text-gray-600 dark:text-gray-300">暖霞日落</span>
+                  <div class="w-full h-12 sm:h-11 rounded-lg theme-swatch-sunset border border-black/10 flex items-center justify-center text-xs sm:text-[11px] text-[#241f1c] font-serif-sc shadow-inner">暖霞</div>
+                  <span class="text-xs sm:text-[11px] text-gray-600 dark:text-gray-300">暖霞日落</span>
                 </button>
                 <button type="button" id="themeCard-jade" onclick="applyTheme('jade')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder transition-all">
-                  <div class="w-full h-11 rounded-lg theme-swatch-jade border border-black/10 flex items-center justify-center text-[11px] text-[#1c261e] font-serif-sc shadow-inner">青宣</div>
-                  <span class="text-[11px] text-gray-600 dark:text-gray-300">青宣水彩</span>
+                  <div class="w-full h-12 sm:h-11 rounded-lg theme-swatch-jade border border-black/10 flex items-center justify-center text-xs sm:text-[11px] text-[#1c261e] font-serif-sc shadow-inner">青宣</div>
+                  <span class="text-xs sm:text-[11px] text-gray-600 dark:text-gray-300">青宣水彩</span>
                 </button>
               </div>
             </div>
 
             <!-- 对话气泡外观 -->
-            <div class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer" onclick="toggleChatStyle()">
-              <span class="text-xs font-medium text-gray-700 dark:text-gray-200">对话气泡外观（滚动模式）</span>
-              <span id="settingsChatBubbleStatus" class="px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium">开启</span>
+            <div class="px-4 sm:px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 cursor-pointer" onclick="toggleChatStyle()">
+              <span class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">对话气泡外观（滚动模式）</span>
+              <span id="settingsChatBubbleStatus" class="px-3 sm:px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-sm sm:text-xs font-medium">开启</span>
             </div>
 
           </div>
@@ -681,28 +696,28 @@
 
         <!-- 分组 2：朗读偏好 -->
         <section class="space-y-2">
-          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">朗读偏好</h4>
+          <h4 class="px-1 text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-gray-400">朗读偏好</h4>
           <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder divide-y divide-gpt-lightBorder dark:divide-gpt-darkBorder overflow-hidden">
 
-            <div class="p-3.5 space-y-2">
-              <div class="flex items-center justify-between text-xs">
+            <div class="p-4 sm:p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-sm sm:text-xs">
                 <span class="font-medium text-gray-700 dark:text-gray-200">朗读语速</span>
                 <span id="ttsRateLabelSettings" class="font-mono text-gpt-accent font-medium">1.0x</span>
               </div>
-              <input id="ttsRateInputSettings" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-full accent-[#10a37f]" aria-label="朗读语速" />
-              <div class="flex justify-between text-[10px] text-gray-400 font-mono">
+              <input id="ttsRateInputSettings" type="range" min="0.7" max="1.5" step="0.05" value="1.0" oninput="setTTSRate(this.value)" class="w-full accent-gpt-accent" aria-label="朗读语速" />
+              <div class="flex justify-between text-xs sm:text-[10px] text-gray-400 font-mono">
                 <span>0.7x 慢速</span>
                 <span>1.0x 正常</span>
                 <span>1.5x 快速</span>
               </div>
             </div>
 
-            <label class="px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer">
+            <label class="px-4 sm:px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 cursor-pointer">
               <div>
-                <div class="text-xs font-medium text-gray-700 dark:text-gray-200">自动连续朗读下一章</div>
-                <div class="text-[11px] text-gray-400 mt-0.5">当前章节朗读结束后自动翻到下一章继续</div>
+                <div class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">自动连续朗读下一章</div>
+                <div class="text-xs sm:text-[11px] text-gray-400 mt-0.5">当前章节朗读结束后自动翻到下一章继续</div>
               </div>
-              <input id="ttsContinuousInputSettings" type="checkbox" onchange="setTTSContinuous(this.checked)" class="w-4 h-4 accent-[#10a37f]" />
+              <input id="ttsContinuousInputSettings" type="checkbox" onchange="setTTSContinuous(this.checked)" class="w-5 h-5 sm:w-4 sm:h-4 accent-gpt-accent" />
             </label>
 
           </div>
@@ -710,16 +725,16 @@
 
         <!-- 分组 3：Azure 语音 API 配置 -->
         <section id="azureSettingsSection" class="space-y-2">
-          <h4 class="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Azure 语音 API (TTS)</h4>
-          <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder p-4 space-y-3.5 text-xs">
+          <h4 class="px-1 text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-gray-400">Azure 语音 API (TTS)</h4>
+          <div class="rounded-2xl bg-white dark:bg-[#262626] border border-gpt-lightBorder dark:border-gpt-darkBorder p-4 space-y-4 sm:space-y-3.5 text-sm sm:text-xs">
 
             <div>
-              <label for="azureKeyInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Speech Key (订阅密钥)</label>
+              <label for="azureKeyInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1.5 sm:mb-1">Speech Key (订阅密钥)</label>
               <input id="azureKeyInput" type="password" autocomplete="off" oninput="autoSaveAzureTTSConfig()" placeholder="输入 Azure 语音服务 Key 1 或 Key 2" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
             </div>
 
             <div>
-              <label for="azureRegionInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">Region (服务区域)</label>
+              <label for="azureRegionInput" class="block text-gray-600 dark:text-gray-300 font-medium mb-1.5 sm:mb-1">Region (服务区域)</label>
               <input id="azureRegionInput" list="azureRegionPresets" oninput="autoSaveAzureTTSConfig()" onchange="autoSaveAzureTTSConfig()" placeholder="例如 eastasia / eastus / southeastasia" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent font-mono" />
               <datalist id="azureRegionPresets">
                 <option value="eastasia">eastasia (东亚 · 香港)</option>
@@ -730,11 +745,11 @@
                 <option value="westus2">westus2 (美国西部 2)</option>
                 <option value="westeurope">westeurope (西欧)</option>
               </datalist>
-              <p class="text-[10px] text-gray-400 mt-1">输入后自动保存到本地浏览器（localStorage + IndexedDB），下次打开无需重新配置。</p>
+              <p class="text-xs sm:text-[10px] text-gray-400 mt-1.5 sm:mt-1">输入后自动保存到本地浏览器（localStorage + IndexedDB），下次打开无需重新配置。</p>
             </div>
 
             <div>
-              <label for="azureVoiceSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">朗读音色 (Neural Voice)</label>
+              <label for="azureVoiceSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1.5 sm:mb-1">朗读音色 (Neural Voice)</label>
               <select id="azureVoiceSelect" onchange="autoSaveAzureTTSConfig()" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
                 <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声 (zh-CN-XiaoxiaoNeural)</option>
                 <option value="zh-CN-YunxiNeural">云希 · 阳光清澈男声 (zh-CN-YunxiNeural)</option>
@@ -750,7 +765,7 @@
             </div>
 
             <div>
-              <label for="azureStyleSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1">情感风格 (可选，部分音色支持)</label>
+              <label for="azureStyleSelect" class="block text-gray-600 dark:text-gray-300 font-medium mb-1.5 sm:mb-1">情感风格 (可选，部分音色支持)</label>
               <select id="azureStyleSelect" onchange="autoSaveAzureTTSConfig()" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs rounded-xl bg-gray-50 dark:bg-[#1a1a1a] border border-gpt-lightBorder dark:border-gpt-darkBorder focus:outline-none focus:border-gpt-accent">
                 <option value="">默认风格 (通用推荐)</option>
                 <option value="narration-relaxed">舒缓叙事 (narration-relaxed)</option>
@@ -761,13 +776,13 @@
               </select>
             </div>
 
-            <div id="azureTestResult" class="hidden text-[11px] px-3 py-2 rounded-lg"></div>
+            <div id="azureTestResult" class="hidden text-xs sm:text-[11px] px-3 py-2 rounded-lg"></div>
 
-            <div class="pt-1 flex items-center gap-2">
-              <button type="button" id="azureTestBtn" onclick="testAzureTTSConfig()" class="flex-1 py-2.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-xs font-medium transition-colors">
+            <div class="pt-1 flex items-center gap-2.5 sm:gap-2">
+              <button type="button" id="azureTestBtn" onclick="testAzureTTSConfig()" class="flex-1 py-3 sm:py-2.5 rounded-xl border border-gpt-lightBorder dark:border-gpt-darkBorder hover:bg-gpt-lightHover dark:hover:bg-gpt-darkHover text-sm sm:text-xs font-medium transition-colors">
                 试听测试
               </button>
-              <button type="button" onclick="saveAzureTTSConfig(false)" class="flex-1 py-2.5 rounded-xl bg-gpt-accent text-white text-xs font-medium hover:opacity-90 transition-opacity">
+              <button type="button" onclick="saveAzureTTSConfig(false)" class="flex-1 py-3 sm:py-2.5 rounded-xl bg-gpt-accent text-white text-sm sm:text-xs font-medium hover:opacity-90 transition-opacity">
                 保存语音配置
               </button>
             </div>
@@ -4037,8 +4052,8 @@
         const expanded = !!keyword.trim() || node.forceOpen || !state.tocExpanded.has(id);
         const pageNum = estimateTocNodePage(node, pageMap);
         const levelTextClass = level === 0
-          ? 'text-xs'
-          : (level === 1 ? 'text-[11.5px] opacity-90' : 'text-[11px] opacity-80');
+          ? 'text-[15px] sm:text-xs'
+          : (level === 1 ? 'text-sm sm:text-[11.5px] opacity-90' : 'text-[13px] sm:text-[11px] opacity-80');
         const iconSvg = isCover
           ? `<svg class="w-3.5 h-3.5 flex-shrink-0 ${active ? 'text-gpt-accent' : 'opacity-50'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>`
           : (level === 0
@@ -4055,9 +4070,9 @@
         return `<div class="toc-node">
           <div class="w-full flex items-center rounded-lg transition-colors ${active ? 'bg-gpt-lightHover dark:bg-gpt-darkHover text-gray-900 dark:text-white font-semibold' : 'text-gray-600 dark:text-gray-400 hover:bg-gpt-lightHover/60 dark:hover:bg-gpt-darkHover/60'}" style="padding-left:${6 + Math.min(level, 3) * 14}px">
             ${toggle}
-            <button type="button" onclick="${clickHandler}" class="min-w-0 flex-1 text-left py-2 pr-2 ${levelTextClass} flex items-center justify-between gap-2">
+            <button type="button" onclick="${clickHandler}" class="min-w-0 flex-1 text-left py-2.5 sm:py-2 pr-2 ${levelTextClass} flex items-center justify-between gap-2">
               <span class="min-w-0 flex items-center gap-2 truncate">${iconSvg}<span class="truncate">${escapeHtml(title)}</span></span>
-              <span class="text-[10.5px] font-mono tabular-nums opacity-50 flex-shrink-0">${pageNum}</span>
+              <span class="text-xs sm:text-[10.5px] font-mono tabular-nums opacity-50 flex-shrink-0">${pageNum}</span>
             </button>
           </div>
           ${hasChildren && expanded ? `<div class="toc-children">${children.map(renderNode).join('')}</div>` : ''}
@@ -4093,8 +4108,8 @@
           }">
             <img src="${book.coverUrl || ''}" alt="封面" class="w-9 h-12 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0 bg-gray-200 dark:bg-gpt-darkBg" />
             <div class="min-w-0 flex-1">
-              <div class="text-xs font-medium truncate">${escapeHtml(book.title)}</div>
-              <div class="text-[11px] opacity-60 flex items-center justify-between mt-1">
+              <div class="text-sm sm:text-xs font-medium truncate">${escapeHtml(book.title)}</div>
+              <div class="text-xs sm:text-[11px] opacity-60 flex items-center justify-between mt-1">
                 <span class="truncate">${escapeHtml(book.author)}</span>
                 <span class="font-mono ml-1 flex-shrink-0">${chapterCount}章</span>
               </div>
@@ -4123,14 +4138,14 @@
       const searchWrap = document.getElementById('tocSearchWrap');
 
       if (tab === 'toc') {
-        tocBtn.className = 'py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
-        booksBtn.className = 'py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
+        tocBtn.className = 'py-2 sm:py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
+        booksBtn.className = 'py-2 sm:py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
         tocList.classList.remove('hidden');
         searchWrap.classList.remove('hidden');
         booksList.classList.add('hidden');
       } else {
-        booksBtn.className = 'py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
-        tocBtn.className = 'py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
+        booksBtn.className = 'py-2 sm:py-1.5 rounded-md bg-white dark:bg-gpt-darkHover shadow-sm text-gray-900 dark:text-white transition-all';
+        tocBtn.className = 'py-2 sm:py-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-all';
         booksList.classList.remove('hidden');
         tocList.classList.add('hidden');
         searchWrap.classList.add('hidden');
@@ -4334,12 +4349,12 @@
         if (state.chatBubbleStyle) {
           badge.textContent = '开启';
           badge.className = isSettings
-            ? 'px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-xs font-medium'
+            ? 'px-3 sm:px-2.5 py-1 rounded-full bg-gpt-accent/15 text-gpt-accent text-sm sm:text-xs font-medium'
             : 'px-1.5 py-0.5 rounded bg-gpt-accent/15 text-gpt-accent font-medium';
         } else {
           badge.textContent = '纯文';
           badge.className = isSettings
-            ? 'px-2.5 py-1 rounded-full bg-gray-200 dark:bg-gpt-darkHover text-gray-500 text-xs font-medium'
+            ? 'px-3 sm:px-2.5 py-1 rounded-full bg-gray-200 dark:bg-gpt-darkHover text-gray-500 text-sm sm:text-xs font-medium'
             : 'px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gpt-darkHover text-gray-500';
         }
       });
