@@ -8,7 +8,11 @@
   <meta name="apple-mobile-web-app-title" content="ChatReader">
   <meta name="theme-color" content="#101317" id="themeColorMeta">
   <meta name="format-detection" content="telephone=no, email=no, address=no">
-  <title>ChatReader - ChatGPT 风格电子书阅读器</title>
+  <link rel="icon" type="image/svg+xml" href="./logo.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <title>ChatReader - 沉浸式电子书阅读器</title>
   <script>
     // 首帧同步设置主题与状态栏颜色，防止 iOS 状态栏首屏闪白或断层
     (function () {
@@ -319,6 +323,40 @@
       color: #1c261e;
     }
 
+    /* 移动端阅读区顶部贴近状态栏，顶部栏浮层呼出时带毛玻璃背景 */
+    @media (max-width: 639px) {
+      #readerArea {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+      }
+      html[data-reader-theme="night"] #readerHeader.mobile-header-visible {
+        background: rgba(16, 19, 23, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      html[data-reader-theme="sunset"] #readerHeader.mobile-header-visible {
+        background: rgba(231, 223, 217, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      html[data-reader-theme="jade"] #readerHeader.mobile-header-visible {
+        background: rgba(235, 246, 236, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+    }
+
+    /* PDF 原文档视图 */
+    #pdfOriginalWrapper {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+    }
+    .pdf-page-card {
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
     /* 主题预览小卡片样式 */
     .theme-swatch-night {
       background:
@@ -422,8 +460,8 @@
   <!-- ==================== 主阅读视图区域 ==================== -->
   <main id="readerMain" class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden safe-x">
     
-    <!-- 顶部导航栏 -->
-    <header id="readerHeader" class="safe-top flex-shrink-0 border-b border-transparent z-20 select-none">
+    <!-- 顶部导航栏（移动端默认隐藏，点击屏幕中央与底部栏一同呼出） -->
+    <header id="readerHeader" class="fixed sm:relative top-0 left-0 right-0 safe-top flex-shrink-0 border-b border-transparent z-30 sm:z-20 select-none transition-all duration-200 ease-out -translate-y-full opacity-0 pointer-events-none sm:translate-y-0 sm:opacity-100 sm:pointer-events-auto">
       <div class="h-14 flex items-center justify-between px-3 sm:px-4">
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <!-- 展开侧边栏按钮 -->
@@ -431,12 +469,29 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
         </button>
 
-        <!-- 书籍名称标题 -->
-        <div onclick="document.getElementById('fileInput').click()" class="group flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors min-w-0 max-w-[56vw] sm:max-w-xl">
-          <img id="headerMiniCover" src="" alt="封面" class="w-5 h-6 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0" />
-          <span id="bookTitleHeader" class="font-semibold text-sm sm:text-base truncate">ChatReader 4o</span>
-          <span id="chapterTitleHeader" class="text-xs opacity-60 truncate hidden sm:inline">— 示例图书</span>
-          <svg class="w-4 h-4 opacity-50 group-hover:opacity-90 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+        <!-- 书籍名称标题：点击切换最近阅读的书 -->
+        <div class="relative min-w-0 max-w-[56vw] sm:max-w-xl">
+          <button id="bookSwitcherBtn" type="button" onclick="toggleRecentBooksMenu(event)" class="group w-full flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors text-left">
+            <img id="headerMiniCover" src="" alt="封面" class="w-5 h-6 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0" />
+            <span id="bookTitleHeader" class="font-semibold text-sm sm:text-base truncate">ChatReader</span>
+            <span id="chapterTitleHeader" class="text-xs opacity-60 truncate hidden sm:inline">— 示例图书</span>
+            <svg id="bookSwitcherChevron" class="w-4 h-4 opacity-50 group-hover:opacity-90 flex-shrink-0 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+          </button>
+
+          <!-- 最近阅读下拉切换菜单 -->
+          <div id="recentBooksMenu" class="hidden absolute left-0 top-full mt-1.5 w-72 max-w-[82vw] rounded-2xl bg-white/95 dark:bg-[#24282e]/95 backdrop-blur-md border border-gpt-lightBorder dark:border-gpt-darkBorder shadow-2xl overflow-hidden z-40">
+            <div class="px-3.5 py-2.5 border-b border-gpt-lightBorder dark:border-gpt-darkBorder flex items-center justify-between">
+              <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">最近阅读</span>
+              <span id="recentBooksCount" class="text-[11px] font-mono text-gray-400">1 本</span>
+            </div>
+            <div id="recentBooksMenuList" class="max-h-72 overflow-y-auto p-1.5 space-y-1"></div>
+            <div class="p-1.5 border-t border-gpt-lightBorder dark:border-gpt-darkBorder">
+              <button type="button" onclick="closeRecentBooksMenu(); document.getElementById('fileInput').click();" class="w-full flex items-center justify-center gap-1.5 py-2.5 sm:py-2 rounded-xl text-sm sm:text-xs font-medium text-gpt-accent hover:bg-gpt-accent/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                <span>打开本地电子书 / PDF</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -472,10 +527,15 @@
     <div id="readerArea" class="flex-1 relative overflow-hidden flex flex-col z-10">
       
       <!-- 1. 滚动模式视图 (Scroll Mode) -->
-      <div id="scrollModeWrapper" class="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-40 scroll-smooth" style="padding-bottom: 190px;">
+      <div id="scrollModeWrapper" class="flex-1 overflow-y-auto px-4 sm:px-6 pt-1 sm:pt-4 pb-40 scroll-smooth" style="padding-bottom: 190px;">
         <div id="scrollContentBox" class="max-w-3xl mx-auto transition-all duration-200">
           <!-- 动态渲染正文 -->
         </div>
+      </div>
+
+      <!-- 3. PDF 原文档视图 (Original PDF Mode) -->
+      <div id="pdfOriginalWrapper" class="hidden flex-1 overflow-y-auto px-2 sm:px-6 pt-1 sm:pt-3 pb-24">
+        <div id="pdfOriginalPagesBox" class="max-w-4xl mx-auto space-y-3 sm:space-y-4"></div>
       </div>
 
       <!-- 进度条作为阅读区域的固定覆盖层，不放在可滚动内容内部，避免随正文滚出可视区域 -->
@@ -484,7 +544,7 @@
       </div>
 
       <!-- 2. 切页模式视图 (Paginated Mode) -->
-      <div id="paginatedModeWrapper" class="hidden flex-1 relative overflow-hidden px-4 sm:px-14 pt-3 sm:pt-4 pb-32 flex items-center justify-center select-text" style="padding-bottom: 210px;">
+      <div id="paginatedModeWrapper" class="hidden flex-1 relative overflow-hidden px-4 sm:px-14 pt-1 sm:pt-4 pb-32 flex items-center justify-center select-text" style="padding-bottom: 210px;">
         <!-- 仅桌面端在左右留白处显示轻量翻页按钮，不遮挡正文文字，保证两侧文字可自由选中 -->
         <div class="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
           <button type="button" onclick="turnPage(-1)" title="上一页 (←)" aria-label="上一页" class="pointer-events-auto p-2 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 opacity-40 hover:opacity-100 transition-opacity">
@@ -682,6 +742,18 @@
               <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-sm sm:text-xs">
                 <button type="button" onclick="setReadMode('scroll')" id="settingsModeBtn-scroll" class="px-4 sm:px-3.5 py-1.5 rounded-full transition-all">滚动</button>
                 <button type="button" onclick="setReadMode('paginated')" id="settingsModeBtn-paginated" class="px-4 sm:px-3.5 py-1.5 rounded-full transition-all">切页</button>
+              </div>
+            </div>
+
+            <!-- PDF 阅读方式（默认原文档，解析重排为可选项） -->
+            <div class="px-4 sm:px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-200">PDF 打开方式</div>
+                <div class="text-xs sm:text-[11px] text-gray-400 mt-0.5">原文档保留版式；解析重排支持换字体与朗读</div>
+              </div>
+              <div class="flex items-center bg-gray-100 dark:bg-[#1a1a1a] rounded-full p-0.5 border border-gpt-lightBorder dark:border-gpt-darkBorder text-sm sm:text-xs flex-shrink-0">
+                <button type="button" onclick="setPdfMode('original')" id="settingsPdfModeBtn-original" class="px-3 py-1.5 rounded-full transition-all">原文档</button>
+                <button type="button" onclick="setPdfMode('reflow')" id="settingsPdfModeBtn-reflow" class="px-3 py-1.5 rounded-full transition-all">解析</button>
               </div>
             </div>
 
@@ -984,6 +1056,7 @@
       fontSize: parseInt(localStorage.getItem('chatreader_fontsize') || '18', 10),
       lineHeight: 1.85,
       readMode: localStorage.getItem('chatreader_mode') || 'scroll',
+      pdfMode: localStorage.getItem('chatreader_pdf_mode') || 'original',
       chatBubbleStyle: localStorage.getItem('chatreader_bubble') !== 'false',
       sidebarOpen: window.innerWidth >= 768,
       mobileDockVisible: false,
@@ -1167,6 +1240,7 @@
       state.fontFamily = pick('chatreader_font', state.fontFamily);
       state.fontSize = parseInt(pick('chatreader_fontsize', String(state.fontSize)), 10) || 18;
       state.readMode = pick('chatreader_mode', state.readMode);
+      state.pdfMode = pick('chatreader_pdf_mode', state.pdfMode) === 'reflow' ? 'reflow' : 'original';
       state.chatBubbleStyle = pick('chatreader_bubble', String(state.chatBubbleStyle)) !== 'false';
       state.azureKey = pick('chatreader_azure_tts_key', state.azureKey);
       state.azureRegion = pick('chatreader_azure_tts_region', state.azureRegion) || 'eastasia';
@@ -1190,9 +1264,9 @@
         chapterCount: Array.isArray(book.chapters) ? book.chapters.length : 0,
         ext: ext || (book.format || '').toLowerCase(),
         fileName: file ? file.name : (book.fileName || `${book.title}.${(book.format || 'txt').toLowerCase()}`),
-        fileBlob: book.format === 'EPUB' && file ? file : (book._fileBlob || null),
-        chapters: book.format === 'EPUB' ? null : book.chapters,
-        tocTree: book.format === 'EPUB' ? null : (book.tocTree || null),
+        fileBlob: (book.format === 'EPUB' || book.format === 'PDF') && file ? file : (book._fileBlob || null),
+        chapters: (book.format === 'EPUB' || book.format === 'PDF') ? null : book.chapters,
+        tocTree: (book.format === 'EPUB' || book.format === 'PDF') ? null : (book.tocTree || null),
         updatedAt: Date.now()
       };
       book._fileBlob = record.fileBlob;
@@ -1230,7 +1304,36 @@
 
     async function openBookFromBookshelf(book) {
       if (!book) return;
-      if (!Array.isArray(book.chapters) || book.chapters.length === 0) {
+      const needsPdfReload = book.format === 'PDF' && book._fileBlob && (
+        !book._pdfModeLoaded || book._pdfModeLoaded !== state.pdfMode ||
+        (state.pdfMode === 'original' && !book._pdfDoc) ||
+        (state.pdfMode === 'reflow' && (!Array.isArray(book.chapters) || book.chapters.length === 0))
+      );
+      if (needsPdfReload) {
+        showLoading(`正在打开《${book.title}》...`);
+        try {
+          const fileObj = book._fileBlob instanceof File
+            ? book._fileBlob
+            : new File([book._fileBlob], book.fileName || `${book.title}.pdf`, { type: 'application/pdf' });
+          const parsed = await parsePdfFile(fileObj, state.pdfMode);
+          book.chapters = parsed.chapters;
+          book.tocTree = parsed.tocTree || null;
+          book.coverUrl = parsed.coverUrl || book.coverUrl;
+          book.chapterCount = parsed.chapters.length;
+          book._pdfDoc = parsed._pdfDoc || null;
+          book._pdfNumPages = parsed._pdfNumPages || 0;
+          book._pdfModeLoaded = state.pdfMode;
+          book._autoTocTree = null;
+          book._chapterCharLengths = null;
+        } catch (err) {
+          console.error('从本地历史恢复 PDF 失败：', err);
+          alert(`恢复《${book.title}》失败，请重新导入该文件。`);
+          hideLoading();
+          return;
+        } finally {
+          hideLoading();
+        }
+      } else if (!Array.isArray(book.chapters) || book.chapters.length === 0) {
         if (book.format === 'EPUB' && book._fileBlob) {
           showLoading(`正在打开《${book.title}》...`);
           try {
@@ -1266,9 +1369,9 @@
           chapterCount: book.chapters.length,
           ext: book.ext || (book.format || '').toLowerCase(),
           fileName: book.fileName || `${book.title}.epub`,
-          fileBlob: book.format === 'EPUB' ? (book._fileBlob || null) : null,
-          chapters: book.format === 'EPUB' ? null : book.chapters,
-          tocTree: book.format === 'EPUB' ? null : (book.tocTree || null),
+          fileBlob: (book.format === 'EPUB' || book.format === 'PDF') ? (book._fileBlob || null) : null,
+          chapters: (book.format === 'EPUB' || book.format === 'PDF') ? null : book.chapters,
+          tocTree: (book.format === 'EPUB' || book.format === 'PDF') ? null : (book.tocTree || null),
           updatedAt: book.updatedAt
         });
       }
@@ -1291,19 +1394,83 @@
 
     function applyMobileDockUI() {
       const card = document.getElementById('dockCard');
+      const header = document.getElementById('readerHeader');
       if (!card) return;
       if (!isCompactMobileViewport()) {
         card.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
         card.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        if (header) {
+          header.classList.remove('-translate-y-full', 'opacity-0', 'pointer-events-none', 'mobile-header-visible');
+          header.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        }
         return;
       }
       if (state.mobileDockVisible) {
         card.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
         card.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        if (header) {
+          header.classList.remove('-translate-y-full', 'opacity-0', 'pointer-events-none');
+          header.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto', 'mobile-header-visible');
+        }
       } else {
         card.classList.add('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
         card.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        if (header) {
+          header.classList.add('-translate-y-full', 'opacity-0', 'pointer-events-none');
+          header.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto', 'mobile-header-visible');
+        }
+        closeRecentBooksMenu();
       }
+    }
+
+    function renderRecentBooksMenu() {
+      const listEl = document.getElementById('recentBooksMenuList');
+      const countEl = document.getElementById('recentBooksCount');
+      if (!listEl) return;
+      if (countEl) countEl.textContent = `${state.bookshelf.length} 本`;
+      listEl.innerHTML = state.bookshelf.map(book => {
+        const active = state.currentBook && state.currentBook.id === book.id;
+        return `
+          <button type="button" onclick="selectRecentBook('${book.id}')" class="w-full p-2 rounded-xl flex items-center gap-2.5 text-left transition-colors ${active ? 'bg-gpt-accent/15 text-gray-900 dark:text-white' : 'hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200'}">
+            <img src="${book.coverUrl || ''}" alt="封面" class="w-8 h-11 object-cover rounded shadow-sm border border-black/10 dark:border-white/10 flex-shrink-0 bg-gray-200 dark:bg-gpt-darkBg" />
+            <div class="min-w-0 flex-1">
+              <div class="text-sm sm:text-xs font-medium truncate">${escapeHtml(book.title)}</div>
+              <div class="text-xs sm:text-[11px] opacity-60 flex items-center gap-1.5 mt-0.5">
+                <span class="px-1 py-0.2 rounded bg-gpt-accent/15 text-gpt-accent text-[10px] font-mono">${escapeHtml(book.format || 'BOOK')}</span>
+                <span class="truncate">${escapeHtml(book.author || '未知作者')}</span>
+              </div>
+            </div>
+            ${active ? '<svg class="w-4 h-4 text-gpt-accent flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleRecentBooksMenu(event) {
+      if (event) event.stopPropagation();
+      const menu = document.getElementById('recentBooksMenu');
+      const chevron = document.getElementById('bookSwitcherChevron');
+      if (!menu) return;
+      const willOpen = menu.classList.contains('hidden');
+      if (willOpen) {
+        renderRecentBooksMenu();
+        menu.classList.remove('hidden');
+        if (chevron) chevron.classList.add('rotate-180');
+      } else {
+        closeRecentBooksMenu();
+      }
+    }
+
+    function closeRecentBooksMenu() {
+      const menu = document.getElementById('recentBooksMenu');
+      const chevron = document.getElementById('bookSwitcherChevron');
+      if (menu) menu.classList.add('hidden');
+      if (chevron) chevron.classList.remove('rotate-180');
+    }
+
+    async function selectRecentBook(id) {
+      closeRecentBooksMenu();
+      await selectBookById(id);
     }
 
     function showMobileDock() {
@@ -1376,8 +1543,17 @@
       applyMobileDockUI();
       updateFontButtonsUI();
       updateModeButtonsUI();
+      updatePdfModeButtonsUI();
       updateChatBubbleStatusUI();
       updateFontSizeLabelsUI();
+
+      document.addEventListener('click', (e) => {
+        const menu = document.getElementById('recentBooksMenu');
+        const btn = document.getElementById('bookSwitcherBtn');
+        if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !btn?.contains(e.target)) {
+          closeRecentBooksMenu();
+        }
+      });
 
       initReaderDockLayout();
       initTTSControls();
@@ -1662,7 +1838,7 @@
       for (let i = 0; i < book.chapters.length; i++) {
         chapterStartPages.push(totalPages + 1);
         let chapPages;
-        if (book.chapters[i].isCover) {
+        if (book.chapters[i].isCover || book.chapters[i].pdfPageNum) {
           chapPages = 1;
         } else if (book._measuredChapterPages[i]) {
           chapPages = book._measuredChapterPages[i];
@@ -1744,7 +1920,7 @@
           if (ext === 'epub') {
             parsedBook = await parseEpubFile(file);
           } else if (ext === 'pdf') {
-            parsedBook = await parsePdfFile(file);
+            parsedBook = await parsePdfFile(file, state.pdfMode);
           } else if (['txt', 'md', 'html', 'htm'].includes(ext)) {
             parsedBook = await parseTextOrMarkdownFile(file, ext);
           } else {
@@ -2346,7 +2522,7 @@
       return paragraphs;
     }
 
-    async function parsePdfFile(file) {
+    async function parsePdfFile(file, mode = 'original') {
       if (typeof pdfjsLib === 'undefined') {
         throw new Error('PDF 解析组件尚未加载完成，请检查网络后重试');
       }
@@ -2375,31 +2551,6 @@
         coverUrl = await renderPdfPageToDataUrl(firstPage, 480, 0.85);
       } catch (_) {
         coverUrl = generateFallbackCover(bookTitle, bookAuthor, 'PDF');
-      }
-
-      // 逐页提取文本（纯扫描/图片页自动渲染为图片嵌入）
-      const pageHtmlList = [];
-      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        if (pageNum === 1 || pageNum % 5 === 0 || pageNum === numPages) {
-          showLoading(`正在解析 PDF（第 ${pageNum} / ${numPages} 页）...`);
-        }
-        const page = await pdf.getPage(pageNum);
-        const textContent = await page.getTextContent();
-        const paragraphs = extractPdfPageParagraphs(textContent);
-        const totalChars = paragraphs.reduce((sum, p) => sum + p.length, 0);
-
-        if (totalChars >= 20) {
-          const body = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
-          pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}">${body}</section>`);
-        } else {
-          // 扫描版或纯图页：直接渲染为高清图片
-          try {
-            const imgUrl = await renderPdfPageToDataUrl(page, 960, 0.8);
-            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><img src="${imgUrl}" alt="第 ${pageNum} 页" /></section>`);
-          } catch (_) {
-            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><p>（第 ${pageNum} 页为图片内容）</p></section>`);
-          }
-        }
       }
 
       // 解析 PDF 内置书签大纲（支持一级、二级、三级及以上嵌套目录）
@@ -2437,22 +2588,82 @@
         parsedOutline.push(...(await walkOutline(rawOutline, 0)));
       }
 
+      // 模式 A（默认）：原文档模式 —— 保留 PDF 原始版式，按需懒渲染高清页面，秒开大文件
+      if (mode !== 'reflow') {
+        const chapters = Array.from({ length: numPages }, (_, i) => ({
+          title: `第 ${i + 1} 页`,
+          isCover: i === 0,
+          pdfPageNum: i + 1,
+          content: ''
+        }));
+
+        let tocTree = null;
+        if (parsedOutline.length > 0) {
+          let seq = 0;
+          const toOrigTocNodes = (list) => list.map(item => ({
+            id: `pdf-orig-toc-${seq++}`,
+            title: item.title,
+            idx: Math.min(numPages - 1, Math.max(0, item.pageNum - 1)),
+            targetId: '',
+            level: item.level,
+            isCover: false,
+            children: toOrigTocNodes(item.children || [])
+          }));
+          tocTree = toOrigTocNodes(parsedOutline);
+        }
+
+        return {
+          id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title: bookTitle,
+          author: bookAuthor,
+          format: 'PDF',
+          coverUrl,
+          chapters,
+          tocTree,
+          _pdfDoc: pdf,
+          _pdfNumPages: numPages,
+          _pdfModeLoaded: 'original',
+          _fileBlob: file
+        };
+      }
+
+      // 模式 B（可选）：解析重排模式 —— 提取文本支持字体/主题/Azure TTS 朗读
+      const pageHtmlList = [];
+      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+        if (pageNum === 1 || pageNum % 5 === 0 || pageNum === numPages) {
+          showLoading(`正在解析 PDF 文本（第 ${pageNum} / ${numPages} 页）...`);
+        }
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const paragraphs = extractPdfPageParagraphs(textContent);
+        const totalChars = paragraphs.reduce((sum, p) => sum + p.length, 0);
+
+        if (totalChars >= 20) {
+          const body = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+          pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}">${body}</section>`);
+        } else {
+          try {
+            const imgUrl = await renderPdfPageToDataUrl(page, 960, 0.8);
+            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><img src="${imgUrl}" alt="第 ${pageNum} 页" /></section>`);
+          } catch (_) {
+            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><p>（第 ${pageNum} 页为图片内容）</p></section>`);
+          }
+        }
+      }
+
       const chapters = [{
         title: '封面 · 图书信息',
         isCover: true,
         content: buildCoverChapterHtml(coverUrl, bookTitle, bookAuthor, `PDF · ${numPages} 页`)
       }];
 
-      // 记录每个 PDF 页码属于哪个 chapterIndex，便于二级/三级大纲精准跳转
       const pageToChapterIdx = new Array(numPages + 1).fill(1);
 
       if (parsedOutline.length > 0) {
-        // 按一级大纲的起始页切分章节
         const topAnchors = parsedOutline
           .map(o => ({ title: o.title, startPage: o.pageNum }))
           .sort((a, b) => a.startPage - b.startPage);
 
-        // 去重相同起始页的一级大纲用于分章
         const sections = [];
         if (topAnchors[0].startPage > 1) {
           sections.push({ title: '前言 / 起始内容', startPage: 1 });
@@ -2478,7 +2689,6 @@
           });
         }
       } else {
-        // 无内置大纲时：每 10 页合并为一节（总页数 <= 15 时合并为正文一节）
         const groupSize = numPages <= 15 ? numPages : 10;
         for (let startP = 1; startP <= numPages; startP += groupSize) {
           const endP = Math.min(numPages, startP + groupSize - 1);
@@ -2496,7 +2706,6 @@
         }
       }
 
-      // 构建嵌套 tocTree（保留 PDF 原生一级/二级/三级书签）
       let tocTree = null;
       if (parsedOutline.length > 0) {
         let seq = 0;
@@ -2522,7 +2731,11 @@
         format: 'PDF',
         coverUrl,
         chapters,
-        tocTree
+        tocTree,
+        _pdfDoc: pdf,
+        _pdfNumPages: numPages,
+        _pdfModeLoaded: 'reflow',
+        _fileBlob: file
       };
     }
 
@@ -2895,10 +3108,144 @@
       }
     }
 
+    function isOriginalPdfActive() {
+      return Boolean(
+        state.currentBook &&
+        state.currentBook.format === 'PDF' &&
+        state.pdfMode === 'original' &&
+        state.currentBook._pdfDoc
+      );
+    }
+
+    let pdfOriginalObserver = null;
+    let pdfOriginalRenderedBookId = '';
+
+    function renderOriginalPdfDocument(targetPageIndex = 0) {
+      const book = state.currentBook;
+      const wrapper = document.getElementById('pdfOriginalWrapper');
+      const box = document.getElementById('pdfOriginalPagesBox');
+      if (!book || !book._pdfDoc || !wrapper || !box) return;
+
+      document.getElementById('scrollModeWrapper').classList.add('hidden');
+      document.getElementById('paginatedModeWrapper').classList.add('hidden');
+      document.getElementById('chapterProgressBar').classList.add('hidden');
+      document.getElementById('pageProgressBar').classList.add('hidden');
+      wrapper.classList.remove('hidden');
+
+      const numPages = book._pdfNumPages || book._pdfDoc.numPages || book.chapters.length;
+      const safePage = Math.min(numPages, Math.max(1, targetPageIndex + 1));
+
+      if (pdfOriginalRenderedBookId !== book.id) {
+        pdfOriginalRenderedBookId = book.id;
+        if (pdfOriginalObserver) {
+          pdfOriginalObserver.disconnect();
+          pdfOriginalObserver = null;
+        }
+        box.innerHTML = Array.from({ length: numPages }, (_, i) => {
+          const p = i + 1;
+          return `
+            <div id="pdf-orig-page-${p}" data-pdf-orig-page="${p}" class="pdf-page-card relative mx-auto flex flex-col items-center justify-center min-h-[58vh]">
+              <canvas class="block w-full h-auto"></canvas>
+              <div class="pdf-page-loading absolute inset-0 flex items-center justify-center text-xs text-gray-400">第 ${p} 页加载中...</div>
+              <div class="w-full py-1 px-2 text-right text-[10px] font-mono text-gray-400 bg-black/[0.03]">${p} / ${numPages}</div>
+            </div>
+          `;
+        }).join('');
+
+        const renderPageCanvas = async (card) => {
+          if (!card || card.dataset.rendered === '1' || card.dataset.rendering === '1') return;
+          const pNum = Number(card.dataset.pdfOrigPage);
+          if (!pNum || !book._pdfDoc) return;
+          card.dataset.rendering = '1';
+          try {
+            const page = await book._pdfDoc.getPage(pNum);
+            const baseVp = page.getViewport({ scale: 1 });
+            const containerWidth = Math.max(280, Math.min(box.clientWidth || (window.innerWidth - 16), 920));
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const cssScale = containerWidth / Math.max(1, baseVp.width);
+            const renderVp = page.getViewport({ scale: cssScale * dpr });
+            const canvas = card.querySelector('canvas');
+            canvas.width = Math.max(1, Math.floor(renderVp.width));
+            canvas.height = Math.max(1, Math.floor(renderVp.height));
+            canvas.style.width = `${Math.floor(baseVp.width * cssScale)}px`;
+            canvas.style.height = `${Math.floor(baseVp.height * cssScale)}px`;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+            card.style.minHeight = '0';
+            card.querySelector('.pdf-page-loading')?.remove();
+            card.dataset.rendered = '1';
+          } catch (err) {
+            console.warn('渲染 PDF 页面失败:', pNum, err);
+          } finally {
+            card.dataset.rendering = '0';
+          }
+        };
+
+        if (typeof IntersectionObserver !== 'undefined') {
+          pdfOriginalObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+              if (entry.isIntersecting) renderPageCanvas(entry.target);
+            });
+          }, { root: wrapper, rootMargin: '600px 0px' });
+          box.querySelectorAll('[data-pdf-orig-page]').forEach(card => pdfOriginalObserver.observe(card));
+        }
+
+        if (!wrapper.dataset.pdfScrollBound) {
+          wrapper.dataset.pdfScrollBound = '1';
+          let lastPdfHideY = 0;
+          wrapper.addEventListener('scroll', () => {
+            if (!isOriginalPdfActive()) return;
+            if (state.mobileDockVisible && Math.abs(wrapper.scrollTop - lastPdfHideY) > 36) {
+              hideMobileDock();
+            }
+            lastPdfHideY = wrapper.scrollTop;
+            const cards = Array.from(box.querySelectorAll('[data-pdf-orig-page]'));
+            const wrapTop = wrapper.getBoundingClientRect().top;
+            let bestPage = 1;
+            let bestDist = Infinity;
+            for (const c of cards) {
+              const dist = Math.abs(c.getBoundingClientRect().top - wrapTop - 24);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestPage = Number(c.dataset.pdfOrigPage) || 1;
+              }
+            }
+            if (bestPage - 1 !== state.currentChapterIndex) {
+              state.currentChapterIndex = bestPage - 1;
+              const total = state.currentBook._pdfNumPages || cards.length;
+              document.getElementById('chapterTitleHeader').textContent = `— 第 ${bestPage} 页`;
+              document.getElementById('readingProgressBadge').textContent = `${bestPage} / ${total} 页`;
+              updatePageIndicatorText(`${bestPage}/${total}`);
+              scheduleSaveReadingProgress();
+            }
+          }, { passive: true });
+        }
+      }
+
+      document.getElementById('chapterTitleHeader').textContent = `— 第 ${safePage} 页`;
+      document.getElementById('readingProgressBadge').textContent = `${safePage} / ${numPages} 页`;
+      updatePageIndicatorText(`${safePage}/${numPages}`);
+
+      requestAnimationFrame(() => {
+        const targetCard = document.getElementById(`pdf-orig-page-${safePage}`);
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: 'auto', block: 'start' });
+        }
+      });
+    }
+
     function renderCurrentChapter() {
       const book = state.currentBook;
       if (!book || !book.chapters.length) return;
 
+      if (isOriginalPdfActive()) {
+        renderOriginalPdfDocument(state.currentChapterIndex);
+        return;
+      }
+
+      document.getElementById('pdfOriginalWrapper')?.classList.add('hidden');
       const chapter = book.chapters[state.currentChapterIndex];
       const totalChaps = book.chapters.length;
 
@@ -3139,6 +3486,12 @@
     }
 
     function handlePrevAction() {
+      if (isOriginalPdfActive()) {
+        if (state.currentChapterIndex > 0) {
+          selectChapter(state.currentChapterIndex - 1);
+        }
+        return;
+      }
       if (state.readMode === 'paginated') {
         turnPage(-1);
       } else {
@@ -3147,6 +3500,13 @@
     }
 
     function handleNextAction() {
+      if (isOriginalPdfActive()) {
+        const total = state.currentBook?._pdfNumPages || state.currentBook?.chapters?.length || 1;
+        if (state.currentChapterIndex < total - 1) {
+          selectChapter(state.currentChapterIndex + 1);
+        }
+        return;
+      }
       if (state.readMode === 'paginated') {
         turnPage(1);
       } else {
@@ -4601,6 +4961,32 @@
       updateFontSizeLabelsUI();
       renderCurrentChapter();
       renderTocList(document.getElementById('tocSearchInput')?.value || '');
+    }
+
+    async function setPdfMode(mode) {
+      const next = mode === 'reflow' ? 'reflow' : 'original';
+      if (state.pdfMode === next) return;
+      state.pdfMode = next;
+      persistSetting('chatreader_pdf_mode', next);
+      updatePdfModeButtonsUI();
+      if (state.currentBook && state.currentBook.format === 'PDF') {
+        pdfOriginalRenderedBookId = '';
+        await openBookFromBookshelf(state.currentBook);
+      }
+    }
+
+    function updatePdfModeButtonsUI() {
+      ['original', 'reflow'].forEach(m => {
+        const btn = document.getElementById(`settingsPdfModeBtn-${m}`);
+        if (!btn) return;
+        if (m === state.pdfMode) {
+          btn.classList.add('bg-gpt-accent', 'text-white', 'font-medium');
+          btn.classList.remove('text-gray-600', 'dark:text-gray-300');
+        } else {
+          btn.classList.remove('bg-gpt-accent', 'text-white', 'font-medium');
+          btn.classList.add('text-gray-600', 'dark:text-gray-300');
+        }
+      });
     }
 
     function setReadMode(mode) {

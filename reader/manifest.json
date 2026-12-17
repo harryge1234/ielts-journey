@@ -1,0 +1,22 @@
+{
+  "name": "ChatReader",
+  "short_name": "ChatReader",
+  "description": "支持 EPUB / PDF / TXT / Markdown 与 Azure 语音朗读的沉浸式电子书阅读器",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101317",
+  "theme_color": "#101317",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
