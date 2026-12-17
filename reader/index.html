@@ -35,6 +35,9 @@
   <!-- Marked: 用于解析 Markdown 格式电子书 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
 
+  <!-- PDF.js: 用于在浏览器端直接解析 PDF 文档文本、目录大纲与封面 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
   <!-- 开源中文字体：思源宋体、思源黑体、霞鹜文楷 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -336,7 +339,7 @@
 <body class="text-gray-800 dark:text-gray-100 font-sans-sc antialiased selection:bg-gpt-accent/20 selection:text-gpt-accent overflow-hidden h-dvh flex transition-colors duration-200">
 
   <!-- 隐藏的文件上传 Input -->
-  <input type="file" id="fileInput" accept=".epub,application/epub+zip,.txt,text/plain,.md,text/markdown,.html,.htm,text/html" class="hidden" multiple />
+  <input type="file" id="fileInput" accept=".epub,application/epub+zip,.pdf,application/pdf,.txt,text/plain,.md,text/markdown,.html,.htm,text/html" class="hidden" multiple />
 
   <!-- 移动端侧边栏半透明遮罩 -->
   <div id="sidebarBackdrop" onclick="closeSidebarOnMobile()" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-30 hidden md:hidden transition-opacity"></div>
@@ -455,7 +458,7 @@
           <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
         </div>
         <h3 class="text-xl font-bold mb-2">松开鼠标打开电子书</h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400">支持 .epub, .txt (UTF-8 / GBK), .md, .html</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">支持 .epub, .pdf, .txt (UTF-8 / GBK), .md, .html</p>
       </div>
     </div>
 
@@ -578,7 +581,7 @@
           <!-- 第二行：桌面端排版、模式切换与翻页（移动端已移入设置页面） -->
           <div class="hidden sm:flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
-              <button onclick="document.getElementById('fileInput').click()" title="打开本地电子书 (.epub/.txt/.md)" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-[#3f3f3f] text-gray-600 dark:text-gray-300 transition-colors">
+              <button onclick="document.getElementById('fileInput').click()" title="打开本地电子书 (.epub/.pdf/.txt/.md)" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-[#3f3f3f] text-gray-600 dark:text-gray-300 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
               </button>
 
@@ -1189,6 +1192,7 @@
         fileName: file ? file.name : (book.fileName || `${book.title}.${(book.format || 'txt').toLowerCase()}`),
         fileBlob: book.format === 'EPUB' && file ? file : (book._fileBlob || null),
         chapters: book.format === 'EPUB' ? null : book.chapters,
+        tocTree: book.format === 'EPUB' ? null : (book.tocTree || null),
         updatedAt: Date.now()
       };
       book._fileBlob = record.fileBlob;
@@ -1211,6 +1215,7 @@
         coverDataUrl: rec.coverDataUrl || '',
         chapterCount: rec.chapterCount || (Array.isArray(rec.chapters) ? rec.chapters.length : 0),
         chapters: Array.isArray(rec.chapters) ? rec.chapters : null,
+        tocTree: Array.isArray(rec.tocTree) ? rec.tocTree : null,
         _fileBlob: rec.fileBlob || null,
         fileName: rec.fileName || `${rec.title}.epub`,
         ext: rec.ext || '',
@@ -1263,6 +1268,7 @@
           fileName: book.fileName || `${book.title}.epub`,
           fileBlob: book.format === 'EPUB' ? (book._fileBlob || null) : null,
           chapters: book.format === 'EPUB' ? null : book.chapters,
+          tocTree: book.format === 'EPUB' ? null : (book.tocTree || null),
           updatedAt: book.updatedAt
         });
       }
@@ -1737,10 +1743,12 @@
           let parsedBook = null;
           if (ext === 'epub') {
             parsedBook = await parseEpubFile(file);
+          } else if (ext === 'pdf') {
+            parsedBook = await parsePdfFile(file);
           } else if (['txt', 'md', 'html', 'htm'].includes(ext)) {
             parsedBook = await parseTextOrMarkdownFile(file, ext);
           } else {
-            alert(`暂不支持的文件格式: .${ext}\n请选择 .epub, .txt, .md 或 .html 文件`);
+            alert(`暂不支持的文件格式: .${ext}\n请选择 .epub, .pdf, .txt, .md 或 .html 文件`);
             continue;
           }
 
@@ -2252,6 +2260,270 @@
       if (!srcAttr) return null;
       const resolved = resolveRelativePath(dir, decodeURIComponent(srcAttr.split('#')[0]));
       return getResourceBlob(resourceBlobMap, resolved);
+    }
+
+    async function renderPdfPageToDataUrl(page, targetWidth = 900, quality = 0.82) {
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(2, Math.max(0.6, targetWidth / Math.max(1, baseViewport.width)));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function extractPdfPageParagraphs(textContent) {
+      const items = (textContent?.items || []).filter(item => typeof item.str === 'string' && item.str.length > 0);
+      if (!items.length) return [];
+
+      // 将同一行的文本片段按 Y 坐标分组并按 X 坐标排序
+      const lines = [];
+      let currentLine = null;
+      for (const item of items) {
+        const y = item.transform ? item.transform[5] : 0;
+        const x = item.transform ? item.transform[4] : 0;
+        const height = Math.max(8, Math.abs(item.height || (item.transform ? item.transform[0] : 12)) || 12);
+        if (!currentLine || Math.abs(y - currentLine.y) > Math.max(4, currentLine.height * 0.45)) {
+          currentLine = { y, height, parts: [{ x, str: item.str }] };
+          lines.push(currentLine);
+        } else {
+          currentLine.parts.push({ x, str: item.str });
+        }
+      }
+
+      const joinLineParts = (parts) => {
+        parts.sort((a, b) => a.x - b.x);
+        let out = '';
+        for (const p of parts) {
+          const piece = p.str;
+          if (!piece) continue;
+          if (out && /[A-Za-z0-9]$/.test(out) && /^[A-Za-z0-9]/.test(piece)) {
+            out += ' ' + piece;
+          } else {
+            out += piece;
+          }
+        }
+        return out.replace(/\s+/g, ' ').trim();
+      };
+
+      const paragraphs = [];
+      let buf = '';
+      let prevY = null;
+      let prevHeight = 12;
+
+      for (const line of lines) {
+        const text = joinLineParts(line.parts);
+        if (!text) continue;
+        const gap = prevY !== null ? Math.abs(prevY - line.y) : 0;
+        const isParaBreak = prevY !== null && (
+          gap > prevHeight * 1.65 ||
+          /[。！？!?：:]$/.test(buf) && gap > prevHeight * 1.28 ||
+          /^(第[零一二三四五六七八九十百千万0-9]+[章节回部篇]|Chapter\s+\d+|\d+(?:\.\d+){0,3}\s+)/i.test(text)
+        );
+        if (isParaBreak && buf) {
+          paragraphs.push(buf);
+          buf = text;
+        } else if (!buf) {
+          buf = text;
+        } else {
+          // 中日韩文字换行直接拼接，英文单词换行补空格或处理连字符
+          if (/-$/.test(buf) && /^[a-z]/.test(text)) {
+            buf = buf.slice(0, -1) + text;
+          } else if (/[A-Za-z0-9,;]$/.test(buf) && /^[A-Za-z0-9]/.test(text)) {
+            buf += ' ' + text;
+          } else {
+            buf += text;
+          }
+        }
+        prevY = line.y;
+        prevHeight = line.height;
+      }
+      if (buf) paragraphs.push(buf);
+      return paragraphs;
+    }
+
+    async function parsePdfFile(file) {
+      if (typeof pdfjsLib === 'undefined') {
+        throw new Error('PDF 解析组件尚未加载完成，请检查网络后重试');
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+      showLoading(`正在打开 PDF《${file.name}》...`);
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+
+      let bookTitle = file.name.replace(/\.pdf$/i, '');
+      let bookAuthor = '本地 PDF 文档';
+      try {
+        const meta = await pdf.getMetadata();
+        if (meta?.info?.Title && meta.info.Title.trim()) bookTitle = meta.info.Title.trim();
+        if (meta?.info?.Author && meta.info.Author.trim()) bookAuthor = meta.info.Author.trim();
+      } catch (_) {}
+
+      const numPages = pdf.numPages || 0;
+      if (numPages <= 0) throw new Error('PDF 文档不包含可读页面');
+
+      // 渲染首页作为封面缩略图
+      let coverUrl = '';
+      try {
+        const firstPage = await pdf.getPage(1);
+        coverUrl = await renderPdfPageToDataUrl(firstPage, 480, 0.85);
+      } catch (_) {
+        coverUrl = generateFallbackCover(bookTitle, bookAuthor, 'PDF');
+      }
+
+      // 逐页提取文本（纯扫描/图片页自动渲染为图片嵌入）
+      const pageHtmlList = [];
+      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+        if (pageNum === 1 || pageNum % 5 === 0 || pageNum === numPages) {
+          showLoading(`正在解析 PDF（第 ${pageNum} / ${numPages} 页）...`);
+        }
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const paragraphs = extractPdfPageParagraphs(textContent);
+        const totalChars = paragraphs.reduce((sum, p) => sum + p.length, 0);
+
+        if (totalChars >= 20) {
+          const body = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+          pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}">${body}</section>`);
+        } else {
+          // 扫描版或纯图页：直接渲染为高清图片
+          try {
+            const imgUrl = await renderPdfPageToDataUrl(page, 960, 0.8);
+            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><img src="${imgUrl}" alt="第 ${pageNum} 页" /></section>`);
+          } catch (_) {
+            pageHtmlList.push(`<section id="pdf-page-${pageNum}" data-pdf-page="${pageNum}"><p>（第 ${pageNum} 页为图片内容）</p></section>`);
+          }
+        }
+      }
+
+      // 解析 PDF 内置书签大纲（支持一级、二级、三级及以上嵌套目录）
+      const resolveOutlineDestPage = async (dest) => {
+        try {
+          let resolved = dest;
+          if (typeof resolved === 'string') resolved = await pdf.getDestination(resolved);
+          if (Array.isArray(resolved) && resolved[0]) {
+            const pageIndex = await pdf.getPageIndex(resolved[0]);
+            return Math.min(numPages, Math.max(1, pageIndex + 1));
+          }
+        } catch (_) {}
+        return 1;
+      };
+
+      let rawOutline = [];
+      try {
+        rawOutline = (await pdf.getOutline()) || [];
+      } catch (_) {
+        rawOutline = [];
+      }
+
+      const parsedOutline = [];
+      const walkOutline = async (items, level) => {
+        const out = [];
+        for (const item of items || []) {
+          const title = (item.title || '').trim() || '未命名章节';
+          const pageNum = await resolveOutlineDestPage(item.dest);
+          const children = await walkOutline(item.items, level + 1);
+          out.push({ title, pageNum, level: Math.min(level, 4), children });
+        }
+        return out;
+      };
+      if (rawOutline.length > 0) {
+        parsedOutline.push(...(await walkOutline(rawOutline, 0)));
+      }
+
+      const chapters = [{
+        title: '封面 · 图书信息',
+        isCover: true,
+        content: buildCoverChapterHtml(coverUrl, bookTitle, bookAuthor, `PDF · ${numPages} 页`)
+      }];
+
+      // 记录每个 PDF 页码属于哪个 chapterIndex，便于二级/三级大纲精准跳转
+      const pageToChapterIdx = new Array(numPages + 1).fill(1);
+
+      if (parsedOutline.length > 0) {
+        // 按一级大纲的起始页切分章节
+        const topAnchors = parsedOutline
+          .map(o => ({ title: o.title, startPage: o.pageNum }))
+          .sort((a, b) => a.startPage - b.startPage);
+
+        // 去重相同起始页的一级大纲用于分章
+        const sections = [];
+        if (topAnchors[0].startPage > 1) {
+          sections.push({ title: '前言 / 起始内容', startPage: 1 });
+        }
+        for (const a of topAnchors) {
+          if (!sections.length || sections[sections.length - 1].startPage !== a.startPage) {
+            sections.push({ title: a.title, startPage: a.startPage });
+          }
+        }
+
+        for (let s = 0; s < sections.length; s++) {
+          const startP = sections[s].startPage;
+          const endP = s + 1 < sections.length ? sections[s + 1].startPage - 1 : numPages;
+          const chapIdx = chapters.length;
+          const sliceHtml = [];
+          for (let p = startP; p <= endP; p++) {
+            pageToChapterIdx[p] = chapIdx;
+            sliceHtml.push(pageHtmlList[p - 1]);
+          }
+          chapters.push({
+            title: sections[s].title,
+            content: `<h2>${escapeHtml(sections[s].title)}</h2>` + sliceHtml.join('')
+          });
+        }
+      } else {
+        // 无内置大纲时：每 10 页合并为一节（总页数 <= 15 时合并为正文一节）
+        const groupSize = numPages <= 15 ? numPages : 10;
+        for (let startP = 1; startP <= numPages; startP += groupSize) {
+          const endP = Math.min(numPages, startP + groupSize - 1);
+          const chapIdx = chapters.length;
+          const title = numPages <= 15 ? bookTitle : `第 ${startP} - ${endP} 页`;
+          const sliceHtml = [];
+          for (let p = startP; p <= endP; p++) {
+            pageToChapterIdx[p] = chapIdx;
+            sliceHtml.push(pageHtmlList[p - 1]);
+          }
+          chapters.push({
+            title,
+            content: `<h2>${escapeHtml(title)}</h2>` + sliceHtml.join('')
+          });
+        }
+      }
+
+      // 构建嵌套 tocTree（保留 PDF 原生一级/二级/三级书签）
+      let tocTree = null;
+      if (parsedOutline.length > 0) {
+        let seq = 0;
+        const toTocNodes = (list) => list.map(item => ({
+          id: `pdf-toc-${seq++}`,
+          title: item.title,
+          idx: pageToChapterIdx[item.pageNum] || 1,
+          targetId: `pdf-page-${item.pageNum}`,
+          level: item.level,
+          isCover: false,
+          children: toTocNodes(item.children || [])
+        }));
+        tocTree = [
+          { id: 'pdf-toc-cover', title: chapters[0].title, idx: 0, targetId: '', level: 0, isCover: true, children: [] },
+          ...toTocNodes(parsedOutline)
+        ];
+      }
+
+      return {
+        id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: bookTitle,
+        author: bookAuthor,
+        format: 'PDF',
+        coverUrl,
+        chapters,
+        tocTree
+      };
     }
 
     async function parseTextOrMarkdownFile(file, ext) {
