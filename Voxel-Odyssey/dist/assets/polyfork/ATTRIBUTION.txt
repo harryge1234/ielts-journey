@@ -1,0 +1,36 @@
+Polyfork low-poly 3D models, embedded in 方块旅人 · 翡翠谷.
+Source and author: Polyfork (https://polyfork.dev).
+Mesh license: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Glowing Crystal Cluster: https://polyfork.dev/asset/lair-crystal-column-877d1a
+Treasure Chest: https://polyfork.dev/asset/treasure-chest-58da92
+Tall Pine Tree: https://polyfork.dev/asset/tall-pine-tree-ab4108
+Forest Rabbit: https://polyfork.dev/asset/forest-rabbit-ea2da0
+Soldiers' Tent: https://polyfork.dev/asset/soldiers-tent-4bd5b9
+Forest Ranger: https://polyfork.dev/asset/forest-ranger-6906b0
+
+Runtime changes: game-specific scaling and placement, crystal recoloring,
+snow tint on some pines, and idle/walking animation playback.
+mill https://polyfork.dev/asset/windmill-3aad49
+tower https://polyfork.dev/asset/watchtower-140f78
+hut https://polyfork.dev/asset/lighthouse-keeper-s-cottage-4f6d33
+fern https://polyfork.dev/asset/fern-clump-90ff4b
+cactus https://polyfork.dev/asset/saguaro-cactus-8b588d
+fungi https://polyfork.dev/asset/glowing-bonnet-mushroom-13f518
+deer https://polyfork.dev/asset/forest-deer-fe648d
+well https://polyfork.dev/asset/roofed-well-43a2fc
+fire https://polyfork.dev/asset/stone-ring-campfire-8a0c6f
+snowman https://polyfork.dev/asset/snowman-18c02d
+boat https://polyfork.dev/asset/painted-rowing-boat-ca5c1a
+palm https://polyfork.dev/asset/date-palm-657fdb
+barrel https://polyfork.dev/asset/wooden-barrel-6afab0
+shroom https://polyfork.dev/asset/mushroom-cottage-1135d1
+lava https://polyfork.dev/asset/lava-rock-pile-d56d19
+deadTree https://polyfork.dev/asset/scorched-tree-e927a3
+rock https://polyfork.dev/asset/andesite-hill-boulder-81148d
+player https://polyfork.dev/asset/slim-knight-base
+sentry https://polyfork.dev/asset/village-guard-5f0f6f
+elite https://polyfork.dev/asset/dark-knight-base
+chief https://polyfork.dev/asset/broad-knight-base
+caster https://polyfork.dev/asset/young-horse-archer-3a3522
