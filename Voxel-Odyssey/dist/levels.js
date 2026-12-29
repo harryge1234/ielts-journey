@@ -5,7 +5,8 @@ const biomes={
  marsh:{biome:'marsh',sky:'#8caeac',grass:'#537b64',stone:'#647f77',crystal:'#bcf09a'},
  volcanic:{biome:'volcanic',sky:'#a38183',grass:'#655766',stone:'#8b7177',crystal:'#ffa384'},
  night:{biome:'night',sky:'#263753',grass:'#45556d',stone:'#677b99',crystal:'#d6b6ff'},
- coast:{biome:'coast',sky:'#a4d7e0',grass:'#a7b895',stone:'#829da9',crystal:'#91eaff'}
+ coast:{biome:'coast',sky:'#a4d7e0',grass:'#a7b895',stone:'#829da9',crystal:'#91eaff'},
+ palace:{biome:'palace',sky:'#9dc8e4',grass:'#c9beab',stone:'#d8d2c6',crystal:'#ffdf70'}
 };
 const chapters=[
  ['翡翠谷','失落的灯塔','forest'],['赤砂遗迹','沉睡的双机关','desert'],['霜峰圣所','霜雪中的星火','snow'],['雾苔湿地','迷雾回廊','marsh'],['暮色要塞','第一位统领','night'],
@@ -18,6 +19,18 @@ export const LEVELS=chapters.map(([name,subtitle,type],i)=>{
  const positions=[[-50,18],[50,20],[-34,-46],[8,-43],[-51,-18],[50,-19]];
  const items=positions.slice(0,count).map(([x,z],j)=>[x+(i%3-1)*2,z+(i%4-1)*2]);
  const switchCount=i===0?0:2+Math.floor(i/8),switchPositions=[[-32,24],[36,24],[-18,-22],[21,-24]].slice(0,switchCount);
- const guardCount=2+Math.floor(i/4)+(isBoss?1:0),guards=Array.from({length:guardCount},(_,n)=>[tx+(n%3-1)*6,tz+13+Math.floor(n/3)*7]);
- return{name,subtitle,...palette,quest:isBoss?'击败'+subtitle+'，开启灯塔':'唤醒'+name+'的灯塔',story:`这里是第${i+1}关，${name}。收集${count}枚晶石、金色钥匙${switchCount?'，点亮'+switchCount+'座机关':''}，击败${guardCount}名守卫${isBoss?'，包括一名统领':''}，开启塔门，沿内部楼梯爬上塔顶，点亮灯芯。${i>=5?'远程守卫会发射能量弹，观察蓄力后闪避。':''}连续按 J / RT 连击，H / Y 重击破盾，K / LT 举盾，Shift / B 闪避。`,items,key:[-50,-39+(i%3)*3],guards,switches:switchPositions,tower:[tx,tz],spawn:[-6,44],isBoss,tier,difficulty:{hp:4+Math.floor(i/3),damage:18+Math.floor(i*.65),speed:2.1+i*.055,windup:Math.max(.5,.88-i*.017),recover:Math.max(.5,1.1-i*.026),alert:16+i*.3},backgroundSeed:427+i*379};
+ const guardCount=3+Math.floor(i/3)+(isBoss?1:0),guards=Array.from({length:guardCount},(_,n)=>[tx+(n%3-1)*6,tz+13+Math.floor(n/3)*7]);
+ return{name,subtitle,...palette,quest:isBoss?'击败'+subtitle+'，开启灯塔':'唤醒'+name+'的灯塔',story:`这里是第${i+1}关，${name}。收集${count}枚晶石、金色钥匙${switchCount?'，点亮'+switchCount+'座机关':''}，击败${guardCount}名守卫${isBoss?'，包括一名统领':''}，开启塔门，登顶点亮灯芯。${i>=2?'远程守卫会发射能量弹，观察蓄力后闪避。':''}J 连击，H 重击破盾，K 举盾，Shift 闪避。`,items,key:[-50,-39+(i%3)*3],guards,switches:switchPositions,tower:[tx,tz],spawn:[-6,44],isBoss,tier,difficulty:{hp:6+Math.floor(i*.65),damage:24+Math.floor(i*.9),speed:2.55+i*.075,windup:Math.max(.36,.72-i*.016),recover:Math.max(.35,.85-i*.024),alert:20+i*.45},backgroundSeed:427+i*379};
 });
+export const PALACE_LEVEL={
+ name:'故宫巡游',subtitle:'紫禁城中轴盛景',isSpecial:true,isBoss:true,tier:3,...biomes.palace,
+ quest:'巡游紫禁城，登神武门点亮明灯',
+ story:'欢迎来到特别关卡·故宫巡游！沿紫禁城中轴线自午门向北，跨内金水桥、过太和门，依次游览太和殿、中和殿、保和殿与后三宫、东西六宫及御花园。收集4枚玉玺晶石与金钥匙，启动2座日晷机关，击败禁军守卫与紫禁统领，登上神武门城楼点亮明灯！',
+ spawn:[0,67],ranger:[-5,54],tower:[0,-68],
+ items:[[0,25],[30,-2],[-30,-2],[0,-56]],
+ key:[13,-41],
+ switches:[[-18,22],[18,22]],
+ guards:[[-10,-26],[10,-26],[-12,-57],[12,-57],[0,-59]],
+ difficulty:{hp:9,damage:29,speed:2.95,windup:.48,recover:.55,alert:22},
+ backgroundSeed:1420
+};

@@ -4,6 +4,26 @@ pairs(`
 方块旅人 · 翡翠谷|Voxel Odyssey · Emerald Vale
 ◈ 方块旅人|◈ Voxel Odyssey
 帮助|Help
+设置|Settings
+故宫巡游|Forbidden City
+返回主线|Campaign
+特别关卡 · 故宫巡游|Special · Forbidden City
+特别关卡|Special Stage
+紫禁城中轴盛景|Imperial Axis Tour
+巡游紫禁城，登神武门点亮明灯|Tour the Forbidden City & light Shenwumen
+故宫向导 · 守殿人|Imperial Palace Guide
+已进入特别关卡·故宫巡游，先在午门内与向导交谈|Welcome to the Forbidden City · Speak with the guide inside Meridian Gate
+紫禁明灯已点亮|Imperial Beacon Lit
+紫禁城巡游圆满完成|Forbidden City Tour Complete
+你沿着紫禁城中轴线，自午门穿越内金水桥、太和殿、中和殿、保和殿、后三宫与御花园，最终登上神武门城楼点亮明灯！|You toured the entire Imperial Axis from Meridian Gate past the Three Great Halls, Three Rear Palaces and Imperial Garden to light the beacon atop Shenwumen!
+再次巡游|Tour Again
+返回主线关卡|Back to Campaign
+进阶难度|Harder Mode
+J 连击 · H 破盾 · K 举盾 · Shift 闪避|J Combo · H Break · K Block · Shift Dodge
+穿越七种地域、挑战二十座灯塔与四名统领，或进入特别关卡「故宫巡游」探索方块紫禁城。|Explore seven lands and twenty beacons, or enter the Forbidden City special stage.
+滚轮缩放 · 鼠标拖动旋转视角 · 支持手柄|Scroll to zoom · Drag to look · Controller ready
+生命恢复 30 点|Restored 30 HP
+♪ 紫禁晨钟|♪ Imperial Bells
 关闭|Close
 操作指南|Controls
 音量|Audio

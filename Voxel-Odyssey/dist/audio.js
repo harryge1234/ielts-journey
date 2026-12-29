@@ -16,7 +16,7 @@ export class AdventureAudio {
  setMood(mood){this.mood={...this.mood,...mood};}
  schedule(track,step,t,d){const bar=Math.floor(step/8),beat=step%8,phrase=bar%16,section=Math.floor(phrase/4),cadence=phrase===15,chord=cadence?0:track.progression[bar%4],hz=n=>440*2**((n-69)/12),note=degree=>hz(scaleNote(track,degree));
  const target=this.mood.danger||this.combat?.95:this.mood.summit?.78:.23+this.mood.progress*.3;this.energy+=(target-this.energy)*.07;const e=this.energy,breath=section===3?.76:section===2?1.08:.92,velocity=breath*(.75+e*.35),accent=beat===0?1.12:beat===4?1.04:.88;
- const region=LEVELS[this.level].biome;
+ const region=LEVELS[this.level]?.biome||'palace';
  if(this.conversation){
   if(!beat){this.chamber.play('piano',note(chord),t,d*6,.115,-.16);this.chamber.play('cello',note(chord-7),t,d*7,.075,.15);}
   if(beat===4)this.chamber.play('piano',note(chord+4),t,d*3,.085,.22);
