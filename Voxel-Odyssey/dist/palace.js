@@ -518,8 +518,9 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
  }
 
- // 5x Hyper-Detailed Chinese Roof: Finer 举折 curve, dense 筒瓦 ribbing, gold 瓦当/滴水 eave medallions,
- // 4-layer stepped 斗拱 brackets & 和玺彩画, corner 垂脊 + up to 10 脊兽, sculpted 大吻 ridge finials, and 歇山顶山花!
+ // 4x Ultra-High-Fidelity Chinese Roof: Fine 举折 curve, 5-layer cantilevered 斗拱 & 飞椽 on ALL 4 sides & tiers,
+ // 3-segment sloped 筒瓦 ribbing, 3-part gilded 瓦当/勾头/滴水, stepped 垂脊 + 3-part 脊兽 + hanging 惊雀铃 bells,
+ // carved 龙纹脊砖 正脊 + 8-voxel 大吻 dragon finials, ornate 博风板/悬鱼/惹草 gables, and mullioned 重檐平座!
  function detailedRoof(cx,baseY,cz,w,d,h,opts={}){
   const {color=GOLD,trimColor=null,doubleEave=true,gable=false,beasts=6,heroDetail=false}=opts;
   const edgeCol=trimColor||(color===GOLD?GOLD_DEEP:color===BLACK_TILE?GREEN_TRIM:GOLD_DEEP);
@@ -530,95 +531,161 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   for(let t=0;t<tiers;t++){
    const tw=w*(t===0?1:.74),td=d*(t===0?1:.72);
    const th=h*(doubleEave?(t===0?.38:.50):1);
-   const stepH=heroDetail?.26:.36;
-   const steps=Math.max(6,Math.round(th/stepH));
+   const stepH=heroDetail?.14:.20;
+   const steps=Math.max(8,Math.round(th/stepH));
 
-   // 4-Layer Imperial Polychrome 斗拱 & 金龙和玺彩画 Frieze under Eaves
+   // 4-Layer Imperial Polychrome 斗拱 Frieze Band under Eaves
    add(cx,y-.18,cz,tw-1.2,.30,td-1.2,BLUE);
    add(cx,y-.48,cz,tw-1.4,.30,td-1.4,TEAL);
    addD(cx,y-.68,cz,tw-1.55,.12,td-1.55,GOLD_BRIGHT);
    addD(cx,y-.84,cz,tw-1.65,.18,td-1.65,RED_DARK);
 
-   const dCount=Math.max(5,Math.min(heroDetail?24:16,Math.floor(tw/(heroDetail?1.9:2.5))));
+   // Dense 5-Layer Cantilevered 斗拱 Brackets (坐斗/翘/昂/耍头/挑檐桁) on Front & Back
+   const dStep=heroDetail?1.05:1.45;
+   const dCount=Math.max(6,Math.min(heroDetail?46:30,Math.floor((tw-1.6)/dStep)));
    for(let i=0;i<=dCount;i++){
-    const dx=cx-(tw-1.8)/2+i*(tw-1.8)/dCount;
+    const dx=cx-(tw-1.6)/2+i*(tw-1.6)/dCount;
     for(const sz of [-1,1]){
-     add(dx,y-.14,cz+sz*(td/2-.48),.34,.28,.88,TEAL);
-     addD(dx,y-.34,cz+sz*(td/2-.64),.28,.20,.64,BLUE);
-     addD(dx,y-.52,cz+sz*(td/2-.76),.24,.16,.44,GOLD_BRIGHT);
-     addD(dx,y-.66,cz+sz*(td/2-.84),.18,.14,.28,RED);
+     addD(dx,y-.12,cz+sz*(td/2-.46),.28,.24,.88,TEAL);
+     addD(dx,y-.28,cz+sz*(td/2-.60),.24,.18,.68,BLUE);
+     addD(dx,y-.44,cz+sz*(td/2-.72),.22,.16,.50,GOLD_BRIGHT);
+     addD(dx,y-.58,cz+sz*(td/2-.80),.18,.14,.34,RED);
+     addD(dx,y-.70,cz+sz*(td/2-.86),.32,.10,.22,GOLD_DEEP);
     }
    }
-   const sCount=Math.max(3,Math.min(heroDetail?14:9,Math.floor(td/2.4)));
+   // Dense 5-Layer 斗拱 Brackets on East & West Sides
+   const sStep=heroDetail?1.25:1.65;
+   const sCount=Math.max(4,Math.min(heroDetail?26:16,Math.floor((td-1.6)/sStep)));
    for(let i=1;i<sCount;i++){
-    const dz=cz-(td-1.8)/2+i*(td-1.8)/sCount;
+    const dz=cz-(td-1.6)/2+i*(td-1.6)/sCount;
     for(const sx of [-1,1]){
-     add(cx+sx*(tw/2-.48),y-.14,dz,.88,.28,.34,TEAL);
-     addD(cx+sx*(tw/2-.68),y-.38,dz,.54,.20,.26,GOLD_DEEP);
+     addD(cx+sx*(tw/2-.46),y-.12,dz,.88,.24,.28,TEAL);
+     addD(cx+sx*(tw/2-.60),y-.28,dz,.68,.18,.24,BLUE);
+     addD(cx+sx*(tw/2-.72),y-.44,dz,.50,.16,.22,GOLD_BRIGHT);
+     addD(cx+sx*(tw/2-.80),y-.58,dz,.34,.14,.18,RED);
+     addD(cx+sx*(tw/2-.86),y-.70,dz,.22,.10,.32,GOLD_DEEP);
     }
    }
 
-   // Exposed Flying Rafter Tails (飞椽) under tier 0 eaves on hero buildings
-   if(heroDetail&&t===0){
-    const rfStep=1.15,rfN=Math.max(6,Math.min(44,Math.floor((tw-1.4)/rfStep)));
-    for(let i=0;i<=rfN;i++){
-     const rx=cx-(tw-1.4)/2+i*(tw-1.4)/rfN;
-     for(const sz of [-1,1])addD(rx,y-.04,cz+sz*(td/2-.18),.14,.14,.42,i%2===0?RED_DARK:GOLD_DEEP);
+   // Double-row Exposed Rafter Tails (檐椽 + 飞椽) on ALL 4 sides & EVERY tier
+   const rfStep=heroDetail?.42:.62;
+   const rfN=Math.max(10,Math.min(heroDetail?110:70,Math.floor((tw-1.2)/rfStep)));
+   for(let i=0;i<=rfN;i++){
+    const rx=cx-(tw-1.2)/2+i*(tw-1.2)/rfN;
+    for(const sz of [-1,1]){
+     addD(rx,y-.03,cz+sz*(td/2-.16),.10,.10,.38,i%2===0?RED_DARK:GOLD_DEEP);
+     addD(rx,y-.15,cz+sz*(td/2-.36),.10,.10,.30,i%2===0?GOLD_DEEP:TEAL);
+    }
+   }
+   const sRfN=Math.max(6,Math.min(heroDetail?56:36,Math.floor((td-1.2)/rfStep)));
+   for(let i=1;i<sRfN;i++){
+    const rz=cz-(td-1.2)/2+i*(td-1.2)/sRfN;
+    for(const sx of [-1,1]){
+     addD(cx+sx*(tw/2-.16),y-.03,rz,.38,.10,.10,i%2===0?RED_DARK:GOLD_DEEP);
+     addD(cx+sx*(tw/2-.36),y-.15,rz,.30,.10,.10,i%2===0?GOLD_DEEP:TEAL);
     }
    }
 
+   // Fine Concave 举折 Structural Slope Tiers
    for(let i=0;i<steps;i++){
     const f=i/(steps-1||1);
     const curve=Math.pow(f,1.24);
     const rw=gable&&t===tiers-1?tw*(1-f*.20):tw*(1-f*(t===tiers-1?.52:.22));
     const rd=td*(1-curve*(t===tiers-1?.86:.30));
     const ry=y+curve*th+stepH*.5;
-    tile(cx,ry,cz,rw,stepH+.08,rd,i===0?edgeCol:color);
+    tile(cx,ry,cz,rw,stepH+.06,rd,i===0?edgeCol:color);
    }
 
-   const ribStep=heroDetail?1.35:2.1;
-   const ribCount=Math.max(5,Math.min(heroDetail?36:22,Math.floor((tw-1.2)/ribStep)));
+   // 5-Segment Continuous 筒瓦 Glazed Tile Ribs + 3-Part Gilded 瓦当/勾头/滴水 Medallions
+   const ribStep=heroDetail?.42:.58;
+   const ribCount=Math.max(10,Math.min(heroDetail?112:72,Math.floor((tw-1.2)/ribStep)));
    for(let i=0;i<=ribCount;i++){
     const rx=cx-(tw-1.2)/2+i*(tw-1.2)/ribCount;
-    const midD=td*(t===tiers-1?.54:.84);
     for(const sz of [-1,1]){
-     tileD(rx,y+th*.42,cz+sz*(midD/2),.16,th*.56,.22,edgeCol);
-     tileD(rx,y+.18,cz+sz*(td/2+.06),.24,.24,.14,GOLD_BRIGHT);
-     tileD(rx,y-.02,cz+sz*(td/2+.06),.14,.18,.10,edgeCol);
+     for(let seg=0;seg<5;seg++){
+      const sf=(seg+.4)/5.2;
+      const segD=td*(1-Math.pow(sf,1.24)*(t===tiers-1?.84:.29));
+      const segY=y+Math.pow(sf,1.24)*th+.16;
+      const maxX=tw*(gable&&t===tiers-1?(1-sf*.20):(1-sf*(t===tiers-1?.52:.22)))/2-.22;
+      if(Math.abs(rx-cx)<=maxX){
+       tileD(rx,segY,cz+sz*(segD/2+.04),.11,th*.17+.09,.17,seg%2===0?edgeCol:color===GOLD?GOLD_RIDGE:edgeCol);
+      }
+     }
+     // 3-part 瓦当 / 勾头 / 滴水
+     tileD(rx,y+.22,cz+sz*(td/2+.08),.16,.16,.12,GOLD_BRIGHT);
+     tileD(rx,y+.08,cz+sz*(td/2+.10),.13,.13,.10,GOLD_RIDGE);
+     tileD(rx,y-.05,cz+sz*(td/2+.08),.10,.15,.09,edgeCol);
     }
    }
-   const sRibCount=Math.max(4,Math.min(heroDetail?18:10,Math.floor((td-1.2)/2.0)));
+   const sRibStep=heroDetail?.56:.78;
+   const sRibCount=Math.max(6,Math.min(heroDetail?58:38,Math.floor((td-1.2)/sRibStep)));
    for(let i=1;i<sRibCount;i++){
     const rz=cz-(td-1.2)/2+i*(td-1.2)/sRibCount;
     for(const sx of [-1,1]){
-     tileD(cx+sx*(tw/2+.06),y+.18,rz,.14,.24,.24,GOLD_BRIGHT);
-     tileD(cx+sx*(tw/2+.06),y-.02,rz,.10,.18,.14,edgeCol);
+     for(let seg=0;seg<4;seg++){
+      const sf=(seg+.4)/4.2;
+      const segW=tw*(gable&&t===tiers-1?(1-sf*.20):(1-sf*(t===tiers-1?.52:.22)));
+      const segY=y+Math.pow(sf,1.24)*th+.16;
+      const maxZ=td*(1-Math.pow(sf,1.24)*(t===tiers-1?.84:.29))/2-.22;
+      if(Math.abs(rz-cz)<=maxZ){
+       tileD(cx+sx*(segW/2+.04),segY,rz,.17,th*.20+.09,.11,seg%2===0?edgeCol:color===GOLD?GOLD_RIDGE:edgeCol);
+      }
+     }
+     tileD(cx+sx*(tw/2+.08),y+.22,rz,.12,.16,.16,GOLD_BRIGHT);
+     tileD(cx+sx*(tw/2+.10),y+.08,rz,.10,.13,.13,GOLD_RIDGE);
+     tileD(cx+sx*(tw/2+.08),y-.05,rz,.09,.15,.10,edgeCol);
     }
    }
 
+   // Sweeping 垂脊 Hip Ridges, Upturned 翼角, Hanging Golden 惊雀铃 Bells & 3-Part 仙人走兽
    for(const sx of [-1,1])for(const sz of [-1,1]){
     tile(cx+sx*(tw/2+.22),y+.26,cz+sz*(td/2+.22),1.05,.26,1.05,edgeCol);
     tile(cx+sx*(tw/2+.62),y+.54,cz+sz*(td/2+.62),.74,.28,.74,ridgeCol);
-    tileD(cx+sx*(tw/2+.92),y+.82,cz+sz*(td/2+.92),.44,.28,.44,GOLD_BRIGHT);
-    tileD(cx+sx*(tw/2+.86),y+1.10,cz+sz*(td/2+.86),.22,.42,.22,GOLD_BRIGHT);
+    tileD(cx+sx*(tw/2+.94),y+.82,cz+sz*(td/2+.94),.44,.28,.44,GOLD_BRIGHT);
+    tileD(cx+sx*(tw/2+.90),y+1.12,cz+sz*(td/2+.90),.22,.44,.22,GOLD_BRIGHT);
+    // Hanging golden wind-bell (惊雀铃) beneath upturned corner eave
+    tileD(cx+sx*(tw/2+.68),y+.14,cz+sz*(td/2+.68),.06,.48,.06,GOLD_DEEP);
+    lit(cx+sx*(tw/2+.68),y-.14,cz+sz*(td/2+.68),.18,.22,.18,GOLD_BRIGHT);
+    // Stepped 垂脊 hip ridge tiles
+    const hipSteps=heroDetail?9:6;
+    for(let hs=1;hs<hipSteps;hs++){
+     const hf=hs/hipSteps;
+     const hx=cx+sx*(tw/2*(1-hf*(gable&&t===tiers-1?.19:.48))+.10);
+     const hz=cz+sz*(td/2*(1-Math.pow(hf,1.24)*(t===tiers-1?.82:.28))+.10);
+     const hy=y+Math.pow(hf,1.24)*th+.30;
+     tileD(hx,hy,hz,.36,.24,.36,ridgeCol);
+     tileD(hx,hy+.16,hz,.22,.12,.22,GOLD_BRIGHT);
+    }
+    // 3-voxel sculpted 仙人走兽 ridge beasts
     const bMax=t===tiers-1?beasts:Math.min(beasts,4);
     for(let b=0;b<bMax;b++){
      const bf=(b+1)/(bMax+2.5);
      const bx=cx+sx*(tw/2*(1-bf*(gable&&t===tiers-1?.18:.46))+.12);
-     const bz=cz+sz*(td/2*(1-bf*.80)+.12);
-     const by=y+Math.pow(bf,1.22)*th+.46;
-     tileD(bx,by,bz,.34,.22,.34,ridgeCol);
-     tileD(bx,by+.24,bz,.22,.32,.22,GOLD_BRIGHT);
+     const bz=cz+sz*(td/2*(1-Math.pow(bf,1.24)*.80)+.12);
+     const by=y+Math.pow(bf,1.24)*th+.46;
+     tileD(bx,by,bz,.34,.20,.34,ridgeCol);
+     tileD(bx,by+.22,bz,.22,.28,.22,GOLD_BRIGHT);
+     tileD(bx+sx*.06,by+.40,bz+sz*.06,.12,.18,.12,GOLD_RIDGE);
     }
    }
 
+   // Ornate 歇山顶山花 Gable Pediments (博风板 / 悬鱼 / 惹草)
    if(gable&&t===tiers-1){
     const gw=tw*.80;
     for(const sx of [-1,1]){
      const gx=cx+sx*(gw/2);
      add(gx,y+th*.58,cz,.48,th*.58,td*.36,RED_DARK);
      addD(gx+sx*.18,y+th*.60,cz,.16,th*.44,td*.24,TEAL);
-     tileD(gx+sx*.28,y+th*.72,cz,.22,th*.32,.46,GOLD_BRIGHT);
+     for(let bf=0;bf<4;bf++){
+      const zOff=(td*.18)*(bf/3);
+      const by=y+th*(.92-bf*.14);
+      tileD(gx+sx*.26,by,cz+zOff,.22,.22,.42,GOLD_BRIGHT);
+      if(bf>0)tileD(gx+sx*.26,by,cz-zOff,.22,.22,.42,GOLD_BRIGHT);
+     }
+     // Carved golden 悬鱼 pendant & 惹草 floral finials
+     tileD(gx+sx*.30,y+th*.72,cz,.24,th*.34,.36,GOLD_BRIGHT);
+     tileD(gx+sx*.32,y+th*.54,cz,.18,.26,.54,GOLD_RIDGE);
+     tileD(gx+sx*.28,y+th*.92,cz,.26,.28,.26,GOLD_BRIGHT);
      tileD(gx+sx*.24,y+th*.84,cz,.24,.28,td*.34,edgeCol);
     }
    }
@@ -628,33 +695,48 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     const cw=tw*.70,cd=td*.68,ch=Math.max(1.7,h*.22);
     add(cx,y+ch/2,cz,cw,ch,cd,RED);
     addD(cx,y+.18,cz,cw+.4,.22,cd+.4,GOLD_DEEP);
-    const wCols=Math.max(3,Math.min(13,Math.floor(cw/2.8)));
+    addD(cx,y+ch-.16,cz,cw+.36,.18,cd+.36,GOLD_BRIGHT);
+    // Corner 角柱 on upper clerestory
+    for(const sx of [-1,1])for(const sz of [-1,1])addD(cx+sx*(cw/2+.04),y+ch/2,cz+sz*(cd/2+.04),.42,ch+.08,.42,PILLAR);
+    const wCols=Math.max(3,Math.min(15,Math.floor(cw/2.4)));
     for(let i=0;i<wCols;i++){
      const wx=cx+(i-(wCols-1)/2)*(cw/(wCols+1));
      for(const sz of [-1,1]){
-      addD(wx,y+ch*.52,cz+sz*(cd/2+.06),1.35,ch*.58,.14,RED_DARK);
-      lit(wx,y+ch*.52,cz+sz*(cd/2+.10),.96,ch*.42,.08,WINDOW_GLOW);
-      addD(wx,y+ch*.52,cz+sz*(cd/2+.14),.10,ch*.44,.06,RED_DARK);
-      addD(wx,y+ch*.52,cz+sz*(cd/2+.14),1.0,.10,.06,RED_DARK);
+      addD(wx,y+ch*.52,cz+sz*(cd/2+.06),1.38,ch*.60,.14,RED_DARK);
+      lit(wx,y+ch*.52,cz+sz*(cd/2+.10),.98,ch*.44,.08,WINDOW_GLOW);
+      for(const mx of [-.28,0,.28])addD(wx+mx,y+ch*.52,cz+sz*(cd/2+.14),.07,ch*.46,.06,RED_DARK);
+      for(const my of [.40,.64])addD(wx,y+ch*my,cz+sz*(cd/2+.14),1.02,.07,.06,RED_DARK);
      }
     }
     y+=ch;
    }
   }
 
+  // Sculpted 正脊 Main Ridge with Rhythmic 龙纹脊砖 & 8-Voxel 大吻 Dragon Finials
   const ridgeW=gable?w*(doubleEave?.62:.78):Math.max(2.4,w*(doubleEave?.36:.48));
   tile(cx,y+.30,cz,ridgeW,.56,.72,ridgeCol);
   tileD(cx,y+.32,cz,ridgeW-.8,.26,.78,GOLD_DEEP);
   tile(cx,y+.68,cz,ridgeW-.4,.24,.40,GOLD_BRIGHT);
+  const rBricks=Math.max(3,Math.floor(ridgeW/.9));
+  for(let b=0;b<rBricks;b++){
+   const rx=cx-ridgeW/2+.45+b*(ridgeW-.9)/Math.max(1,rBricks-1);
+   tileD(rx,y+.84,cz,.38,.14,.46,b%2===0?GOLD_BRIGHT:GOLD_DEEP);
+   tileD(rx,y+.32,cz,.24,.34,.82,b%2===0?GOLD_BRIGHT:GOLD_RIDGE);
+  }
   for(const sx of [-1,1]){
    const fx=cx+sx*(ridgeW/2);
    tile(fx,y+.78,cz,.82,1.18,.88,GOLD_BRIGHT);
+   tileD(fx-sx*.24,y+.62,cz,.48,.48,.94,GOLD_DEEP);
    tile(fx+sx*.28,y+1.32,cz,.48,.62,.58,GOLD_RIDGE);
-   tileD(fx-sx*.18,y+1.52,cz,.18,.68,.22,GOLD_BRIGHT);
+   tileD(fx+sx*.42,y+1.66,cz,.26,.36,.34,GOLD_BRIGHT);
+   tileD(fx-sx*.18,y+1.52,cz,.18,.72,.22,GOLD_BRIGHT);
+   tileD(fx+sx*.05,y+1.82,cz,.14,.32,.18,GOLD_BRIGHT);
+   tileD(fx-sx*.36,y+1.16,cz,.22,.28,.30,GOLD_RIDGE);
+   tileD(fx+sx*.18,y+.42,cz,.36,.28,.96,GOLD_BRIGHT);
   }
  }
 
- // 5x Pyramidal 攒尖顶 Roof
+ // 4x Ultra-Detailed Pyramidal 攒尖顶 Roof
  function detailedPyramidalRoof(cx,baseY,cz,size,h,opts={}){
   const {color=GOLD,trimColor=null,doubleEave=false}=opts;
   const edgeCol=trimColor||(color===GOLD?GOLD_DEEP:GOLD_BRIGHT);
@@ -662,43 +744,87 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   let y=baseY;
   for(let t=0;t<tiers;t++){
    const sz=size*(t===0?1:.72),th=h*(doubleEave?(t===0?.40:.60):1);
-   const steps=Math.max(8,Math.round(th/.28));
+   const steps=Math.max(10,Math.round(th/.16));
    add(cx,y-.18,cz,sz-.9,.30,sz-.9,BLUE);
    add(cx,y-.46,cz,sz-1.1,.26,sz-1.1,TEAL);
    addD(cx,y-.64,cz,sz-1.2,.12,sz-1.2,GOLD_BRIGHT);
+   // Dense 4-side 斗拱 & 飞椽 under pyramidal eaves
+   const dCount=Math.max(4,Math.floor((sz-1.2)/1.15));
+   for(let i=0;i<=dCount;i++){
+    const o=-(sz-1.2)/2+i*(sz-1.2)/dCount;
+    for(const sgn of [-1,1]){
+     addD(cx+o,y-.12,cz+sgn*(sz/2-.42),.24,.22,.72,TEAL);
+     addD(cx+o,y-.34,cz+sgn*(sz/2-.58),.20,.16,.44,GOLD_BRIGHT);
+     addD(cx+o,y-.03,cz+sgn*(sz/2-.16),.11,.11,.36,i%2===0?RED_DARK:GOLD_DEEP);
+     addD(cx+sgn*(sz/2-.42),y-.12,cz+o,.72,.22,.24,TEAL);
+     addD(cx+sgn*(sz/2-.58),y-.34,cz+o,.44,.16,.20,GOLD_BRIGHT);
+     addD(cx+sgn*(sz/2-.16),y-.03,cz+o,.36,.11,.11,i%2===0?RED_DARK:GOLD_DEEP);
+    }
+   }
    for(let i=0;i<steps;i++){
     const f=i/(steps-1||1),curve=Math.pow(f,1.25);
     const s=sz*(1-f*(t===tiers-1?.90:.30));
-    tile(cx,y+curve*th+.18,cz,s,.34,s,i===0?edgeCol:color);
+    tile(cx,y+curve*th+.18,cz,s,.24,s,i===0?edgeCol:color);
    }
-   const rc=Math.max(4,Math.floor(sz/1.8));
+   const rc=Math.max(8,Math.floor(sz/.58));
    for(let i=0;i<=rc;i++){
     const o=-(sz-1)/2+i*(sz-1)/rc;
     for(const sgn of [-1,1]){
-     tileD(cx+o,y+.16,cz+sgn*(sz/2+.06),.22,.22,.12,GOLD_BRIGHT);
-     tileD(cx+sgn*(sz/2+.06),y+.16,cz+o,.12,.22,.22,GOLD_BRIGHT);
+     for(let seg=0;seg<4;seg++){
+      const sf=(seg+.4)/4.2;
+      const ss=sz*(1-sf*(t===tiers-1?.86:.28));
+      const sy=y+Math.pow(sf,1.25)*th+.16;
+      if(Math.abs(o)<=ss/2-.22){
+       tileD(cx+o,sy,cz+sgn*(ss/2+.04),.11,th*.22+.09,.16,seg%2===0?edgeCol:color===GOLD?GOLD_RIDGE:edgeCol);
+       tileD(cx+sgn*(ss/2+.04),sy,cz+o,.16,th*.22+.09,.11,seg%2===0?edgeCol:color===GOLD?GOLD_RIDGE:edgeCol);
+      }
+     }
+     tileD(cx+o,y+.22,cz+sgn*(sz/2+.08),.16,.16,.12,GOLD_BRIGHT);
+     tileD(cx+o,y+.02,cz+sgn*(sz/2+.08),.11,.15,.09,edgeCol);
+     tileD(cx+sgn*(sz/2+.08),y+.22,cz+o,.12,.16,.16,GOLD_BRIGHT);
+     tileD(cx+sgn*(sz/2+.08),y+.02,cz+o,.09,.15,.11,edgeCol);
     }
    }
    for(const sx of [-1,1])for(const sgnz of [-1,1]){
     tile(cx+sx*(sz/2+.22),y+.28,cz+sgnz*(sz/2+.22),.86,.26,.86,edgeCol);
     tile(cx+sx*(sz/2+.56),y+.54,cz+sgnz*(sz/2+.56),.56,.28,.56,GOLD_BRIGHT);
-    tileD(cx+sx*(sz/2+.78),y+.82,cz+sgnz*(sz/2+.78),.24,.36,.24,GOLD_BRIGHT);
+    tileD(cx+sx*(sz/2+.80),y+.82,cz+sgnz*(sz/2+.80),.24,.38,.24,GOLD_BRIGHT);
+    // Hanging golden corner bell
+    tileD(cx+sx*(sz/2+.58),y+.14,cz+sgnz*(sz/2+.58),.06,.44,.06,GOLD_DEEP);
+    lit(cx+sx*(sz/2+.58),y-.12,cz+sgnz*(sz/2+.58),.16,.20,.16,GOLD_BRIGHT);
+    // Stepped 垂脊 hip ridges with beasts
+    for(let hs=1;hs<=6;hs++){
+     const hf=hs/7;
+     const sp=sz/2*(1-hf*(t===tiers-1?.82:.28))+.10;
+     const hy=y+Math.pow(hf,1.25)*th+.30;
+     tileD(cx+sx*sp,hy,cz+sgnz*sp,.28,.22,.28,GOLD_RIDGE);
+     if(hs<=4)tileD(cx+sx*sp,hy+.20,cz+sgnz*sp,.16,.24,.16,GOLD_BRIGHT);
+    }
    }
    y+=th;
    if(doubleEave&&t===0){
     add(cx,y+.9,cz,sz*.64,1.8,sz*.64,RED);
     lit(cx,y+.9,cz,sz*.66,.75,sz*.35,WINDOW_GLOW);
     lit(cx,y+.9,cz,sz*.35,.75,sz*.66,WINDOW_GLOW);
+    for(const mx of [-.14,0,.14]){
+     addD(cx+mx*sz,y+.9,cz+sz*.33,.07,.78,.07,RED_DARK);
+     addD(cx+mx*sz,y+.9,cz-sz*.33,.07,.78,.07,RED_DARK);
+     addD(cx+sz*.33,y+.9,cz+mx*sz,.07,.78,.07,RED_DARK);
+     addD(cx-sz*.33,y+.9,cz+mx*sz,.07,.78,.07,RED_DARK);
+    }
     y+=1.75;
    }
   }
-  tile(cx,y+.35,cz,1.45,.42,1.45,GOLD_DEEP);
-  tile(cx,y+.82,cz,1.02,.55,1.02,GOLD_RIDGE);
-  tile(cx,y+1.35,cz,.68,.65,.68,GOLD_BRIGHT);
-  lit(cx,y+1.92,cz,.44,.52,.44,'#fff4b5');
+  // 6-Tier Sculpted Lotus 宝顶 Spire
+  tile(cx,y+.22,cz,1.65,.32,1.65,GOLD_DEEP);
+  tileD(cx,y+.48,cz,1.35,.26,1.35,GOLD_BRIGHT);
+  tile(cx,y+.78,cz,1.06,.42,1.06,GOLD_RIDGE);
+  tileD(cx,y+1.16,cz,.82,.38,.82,GOLD_BRIGHT);
+  tile(cx,y+1.52,cz,.58,.44,.58,GOLD_RIDGE);
+  lit(cx,y+1.98,cz,.40,.54,.40,'#fff4b5');
  }
 
- // 5x Museum-Grade Palace Hall
+ // 4x Ultra-High-Fidelity Palace Hall
  function palaceHall(cx,cz,w,d,wallH,roofH,opts={}){
   const {baseY=0,doubleEave=true,gable=false,square=false,plaque=true,name='',plaqueFacing='south',plaqueStyle='blue',solid=true,roofColor=GOLD,trimColor=null,beasts=6,twoStory=false,rotated=false,throne=false,heroDetail=false}=opts;
   const hw=rotated?d:w,hd=rotated?w:d;
@@ -706,47 +832,78 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   if(solid)wall(cx,baseY+wallH/2,cz,coreW,wallH,coreD,RED);
   else add(cx,baseY+wallH/2,cz,coreW,wallH,coreD,RED);
 
+  // Multi-layered 台明 plinth (陡板石 dark recess + 阶条石 upper lip) + fine horizontal dado & cornice trim
   mbl(cx,baseY+.32,cz,hw+.7,.64,hd+.7,MARBLE);
+  addD(cx,baseY+.32,cz,hw+.74,.28,hd+.74,MARBLE_DARK);
   mbl(cx,baseY+.72,cz,hw+.28,.18,hd+.28,MARBLE_MID);
+  for(const yBand of [1.15,2.15]){
+   if(yBand<wallH-1.2){
+    addD(cx,baseY+yBand,cz+coreD/2+.06,coreW+.12,.10,.10,GOLD_DEEP);
+    addD(cx,baseY+yBand,cz-(coreD/2+.06),coreW+.12,.10,.10,GOLD_DEEP);
+   }
+  }
 
   const colX=Math.max(3,Math.min(11,Math.round(hw/4.6)));
   const colZ=Math.max(2,Math.min(7,Math.round(hd/4.6)));
   for(const sz of [-1,1]){
    add(cx,baseY+wallH-.42,cz+sz*(hd/2-.55),hw-1.0,.52,.46,BLUE);
    addD(cx,baseY+wallH-.72,cz+sz*(hd/2-.55),hw-1.1,.14,.50,GOLD_BRIGHT);
+   addD(cx,baseY+wallH-.12,cz+sz*(hd/2-.55),hw-1.05,.12,.52,TEAL);
   }
   for(const sx of [-1,1]){
    add(cx+sx*(hw/2-.55),baseY+wallH-.42,cz,.46,.52,hd-1.0,BLUE);
+   addD(cx+sx*(hw/2-.55),baseY+wallH-.72,cz,.50,.14,hd-1.1,GOLD_BRIGHT);
+   addD(cx+sx*(hw/2-.55),baseY+wallH-.12,cz,.52,.12,hd-1.05,TEAL);
   }
   for(let i=0;i<=colX;i++){
    const px=cx-hw/2+.65+i*(hw-1.3)/colX;
    for(const sz of [-1,1]){
     const pz=cz+sz*(hd/2-.55);
-    mbl(px,baseY+.86,pz,1.02,.28,1.02,MARBLE);
-    mbl(px,baseY+1.08,pz,.80,.18,.80,MARBLE_MID);
-    addD(px,baseY+1.22,pz,.68,.12,.68,GOLD_DEEP);
+    // 4-tier 鼓镜柱础 drum-stone base
+    mbl(px,baseY+.84,pz,1.06,.24,1.06,MARBLE);
+    mbl(px,baseY+1.02,pz,.88,.14,.88,MARBLE_DARK);
+    mbl(px,baseY+1.14,pz,.78,.14,.78,MARBLE_MID);
+    addD(px,baseY+1.26,pz,.68,.10,.68,GOLD_DEEP);
     add(px,baseY+wallH/2+.15,pz,.62,wallH-.6,.62,PILLAR);
-    addD(px,baseY+wallH-.62,pz,.74,.28,.74,TEAL);
+    // Banded 柱头 capital
+    addD(px,baseY+wallH-.56,pz,.76,.22,.76,TEAL);
+    addD(px,baseY+wallH-.78,pz,.70,.12,.70,GOLD_BRIGHT);
     if(i<colX){
-     const bxMid=px+(hw-1.3)/colX/2;
-     addD(px+.58,baseY+wallH-.86,pz,.56,.34,.22,GOLD_BRIGHT);
-     // 金龙和玺彩画 (alternating gilded 枋心 & 箍头 medallions along architrave)
-     addD(bxMid,baseY+wallH-.42,pz+sz*.24,Math.min(1.8,(hw-1.3)/colX*.46),.26,.08,GOLD_BRIGHT);
-     addD(bxMid,baseY+wallH-.42,pz+sz*.28,Math.min(.9,(hw-1.3)/colX*.22),.14,.06,TEAL);
+     const bayW=(hw-1.3)/colX,bxMid=px+bayW/2;
+     // 3-part carved 雀替 brackets
+     addD(px+.54,baseY+wallH-.86,pz,.52,.30,.20,GOLD_BRIGHT);
+     addD(px+.82,baseY+wallH-.82,pz,.22,.16,.16,TEAL);
+     // 3-tier 金龙和玺彩画 (箍头 / 藻头 / 枋心) along architrave
+     addD(px+.36,baseY+wallH-.42,pz+sz*.25,.24,.36,.07,RED_DARK);
+     addD(px+bayW-.36,baseY+wallH-.42,pz+sz*.25,.24,.36,.07,RED_DARK);
+     addD(bxMid,baseY+wallH-.42,pz+sz*.24,Math.min(2.2,bayW*.56),.28,.08,GOLD_BRIGHT);
+     addD(bxMid,baseY+wallH-.42,pz+sz*.28,Math.min(1.1,bayW*.28),.15,.06,TEAL);
+     addD(bxMid,baseY+wallH-.42,pz+sz*.30,Math.min(.45,bayW*.12),.08,.05,GOLD_RIDGE);
     }
-    if(i>0)addD(px-.58,baseY+wallH-.86,pz,.56,.34,.22,GOLD_BRIGHT);
+    if(i>0){
+     addD(px-.54,baseY+wallH-.86,pz,.52,.30,.20,GOLD_BRIGHT);
+     addD(px-.82,baseY+wallH-.82,pz,.22,.16,.16,TEAL);
+    }
    }
   }
   for(let j=1;j<colZ;j++){
    const pz=cz-hd/2+.65+j*(hd-1.3)/colZ;
    for(const sx of [-1,1]){
     const px=cx+sx*(hw/2-.55);
-    mbl(px,baseY+.86,pz,1.02,.28,1.02,MARBLE);
-    mbl(px,baseY+1.08,pz,.80,.18,.80,MARBLE_MID);
+    mbl(px,baseY+.84,pz,1.06,.24,1.06,MARBLE);
+    mbl(px,baseY+1.02,pz,.88,.14,.88,MARBLE_DARK);
+    mbl(px,baseY+1.14,pz,.78,.14,.78,MARBLE_MID);
+    addD(px,baseY+1.26,pz,.68,.10,.68,GOLD_DEEP);
     add(px,baseY+wallH/2+.15,pz,.62,wallH-.6,.62,PILLAR);
+    addD(px,baseY+wallH-.56,pz,.76,.22,.76,TEAL);
+    addD(px,baseY+wallH-.78,pz,.70,.12,.70,GOLD_BRIGHT);
+    const bzStep=(hd-1.3)/colZ;
+    addD(px+sx*.24,baseY+wallH-.42,pz-bzStep/2,.08,.26,Math.min(1.8,bzStep*.46),GOLD_BRIGHT);
+    addD(px+sx*.28,baseY+wallH-.42,pz-bzStep/2,.06,.14,Math.min(.9,bzStep*.22),TEAL);
    }
   }
 
+  // 4x Finer 菱花隔扇门窗 (5x5 lattice mullions, 菱花芯 bosses, 涤环板 frieze, 裙板 knockers, 横披 transoms)
   const bays=Math.max(1,Math.min(9,Math.floor(coreW/4.2)));
   const doorH=Math.min(wallH*.64,4.7);
   for(let i=0;i<bays;i++){
@@ -757,30 +914,60 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     const fz=cz+sz*(coreD/2+.08);
     mbl(bx,baseY+.80,fz+sz*.12,bw+.35,.22,.42,MARBLE);
     add(bx,baseY+.78+doorH/2,fz,bw+.18,doorH,.22,RED_DARK);
-    // Molded red-lacquer side jambs (抱框)
+    // Molded red-lacquer side jambs (抱框) & threshold (门槛)
     for(const jSide of [-1,1])addD(bx+jSide*(bw/2+.10),baseY+.82+doorH/2,fz+sz*.10,.14,doorH+.08,.12,RED_DARK);
-    // Upper transom (横披 / 亮子) bar + golden mullion accents above doorH
+    addD(bx,baseY+.88,fz+sz*.13,bw+.24,.18,.14,GOLD_DEEP);
+    // Illuminated upper transom (横披 / 亮子) with fine golden mullions
     if(doorH+1.2<wallH-1.0){
      addD(bx,baseY+.92+doorH,fz+sz*.10,bw+.24,.18,.12,GOLD_BRIGHT);
-     for(const tx of [-.28,0,.28])addD(bx+tx*bw,baseY+1.22+doorH,fz+sz*.10,.08,.44,.08,GOLD_DEEP);
+     lit(bx,baseY+1.26+doorH,fz+sz*.07,bw-.22,.44,.08,WINDOW_GLOW);
+     for(const tx of [-.36,-.18,0,.18,.36])addD(bx+tx*bw,baseY+1.26+doorH,fz+sz*.11,.06,.48,.07,GOLD_DEEP);
     }
     if(throne&&isCenter&&sz===1){
+     // Richer Imperial 龙椅 Dragon Throne Dais + 5-panel Folding Dragon Screen + 蟠龙柱
      addD(bx,baseY+.82+doorH/2,fz+.08,bw-.15,doorH-.18,.18,'#26120e');
-     addD(bx,baseY+2.45,fz+.12,bw-.45,2.4,.12,GOLD_DEEP);
-     lit(bx,baseY+2.65,fz+.16,bw-.75,1.7,.08,GOLD_BRIGHT);
-     addD(bx,baseY+1.18,fz+.20,1.75,.42,.38,GOLD);
-     addD(bx,baseY+1.65,fz+.22,1.18,.68,.32,GOLD_BRIGHT);
-     addD(bx,baseY+2.18,fz+.19,1.25,.62,.16,GOLD);
-     for(const side of [-1,1])addD(bx+side*(bw/2+.16),baseY+.8+doorH/2,fz+.35,.18,doorH-.2,.75,RED_DARK);
+     for(let sp=-2;sp<=2;sp++){
+      addD(bx+sp*.42,baseY+2.45,fz+.12,.38,2.4-(Math.abs(sp)*.18),.12,sp%2===0?GOLD_BRIGHT:GOLD_DEEP);
+     }
+     lit(bx,baseY+2.65,fz+.18,bw-.85,1.65,.08,GOLD_BRIGHT);
+     addD(bx,baseY+1.06,fz+.20,2.05,.24,.44,GOLD_DEEP);
+     addD(bx,baseY+1.28,fz+.22,1.68,.24,.36,GOLD);
+     addD(bx,baseY+1.70,fz+.24,1.18,.64,.30,GOLD_BRIGHT);
+     addD(bx,baseY+2.20,fz+.20,1.28,.58,.16,GOLD);
+     for(const side of [-1,1]){
+      addD(bx+side*(bw/2+.16),baseY+.8+doorH/2,fz+.35,.22,doorH-.2,.75,GOLD_DEEP);
+      addD(bx+side*(bw/2+.16),baseY+1.4,fz+.60,.18,.32,.18,GOLD_BRIGHT);
+      addD(bx+side*.92,baseY+1.32,fz+.32,.24,.38,.24,BRONZE_LIT);
+     }
     }else{
      lit(bx,baseY+.82+doorH*.67,fz+sz*.07,bw-.28,doorH*.48,.10,WINDOW_GLOW);
-     for(const mx of [-.34,0,.34])addD(bx+mx*bw,baseY+.82+doorH*.67,fz+sz*.13,.08,doorH*.50,.06,RED_DARK);
-     for(const my of [.50,.66,.82])addD(bx,baseY+.82+doorH*my,fz+sz*.13,bw-.22,.08,.06,RED_DARK);
-     addD(bx,baseY+.82+doorH*.35,fz+sz*.09,bw-.24,doorH*.10,.10,GOLD_BRIGHT);
+     // 5x5 Micro-Mullion 菱花格心 Lattice + Central Golden Boss
+     for(const mx of [-.38,-.19,0,.19,.38])addD(bx+mx*bw,baseY+.82+doorH*.67,fz+sz*.13,.06,doorH*.50,.06,RED_DARK);
+     for(const my of [.47,.57,.67,.77,.87])addD(bx,baseY+.82+doorH*my,fz+sz*.13,bw-.22,.06,.06,RED_DARK);
+     addD(bx,baseY+.82+doorH*.67,fz+sz*.15,.22,.22,.06,GOLD_BRIGHT);
+     // Carved 涤环板 Frieze Panel with Golden Cloud Medallion
+     addD(bx,baseY+.82+doorH*.36,fz+sz*.09,bw-.22,doorH*.11,.10,GOLD_BRIGHT);
+     addD(bx,baseY+.82+doorH*.36,fz+sz*.13,bw*.42,doorH*.06,.06,TEAL);
+     // Double-framed lower 裙板 Panels + Gilded Door-Pull Rings (铜鎏金门环)
      addD(bx,baseY+.82+doorH*.18,fz+sz*.08,bw-.26,doorH*.22,.10,RED);
      addD(bx,baseY+.82+doorH*.18,fz+sz*.12,bw-.52,doorH*.14,.06,GOLD_DEEP);
-     // Gilded bronze door-pull rings (铜鎏金门环) on lower 裙板 panels
-     for(const rx of [-.22,.22])addD(bx+rx*bw,baseY+.82+doorH*.26,fz+sz*.15,.14,.14,.06,GOLD_BRIGHT);
+     for(const rx of [-.22,.22])addD(bx+rx*bw,baseY+.82+doorH*.25,fz+sz*.16,.15,.15,.07,GOLD_BRIGHT);
+    }
+   }
+  }
+
+  // East/West Side-Wall Lattice Windows (槛窗) on Larger Halls
+  if(coreD>=9){
+   const sBays=Math.max(1,Math.min(4,Math.floor(coreD/4.4)));
+   for(let j=0;j<sBays;j++){
+    const wz=cz+(j-(sBays-1)/2)*(coreD/(sBays+.6));
+    for(const sx of [-1,1]){
+     const fx=cx+sx*(coreW/2+.08);
+     addD(fx,baseY+doorH*.58+.78,wz,.18,doorH*.54,1.9,RED_DARK);
+     lit(fx+sx*.06,baseY+doorH*.62+.78,wz,.09,doorH*.40,1.5,WINDOW_GLOW);
+     for(const mz of [-.45,0,.45])addD(fx+sx*.12,baseY+doorH*.62+.78,wz+mz,.06,doorH*.42,.06,RED_DARK);
+     for(const my of [.52,.64,.76])addD(fx+sx*.12,baseY+doorH*my+.78,wz,.06,.06,1.54,RED_DARK);
+     addD(fx+sx*.10,baseY+doorH*.35+.78,wz,.10,.16,1.6,GOLD_BRIGHT);
     }
    }
   }
@@ -813,7 +1000,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   else detailedRoof(cx,baseY+wallH+.35,cz,hw+3.8,hd+3.6,roofH,{color:roofColor,trimColor,doubleEave,gable,beasts,heroDetail});
  }
 
- // 5x Monumental Walkable Imperial Gate
+ // 4x Ultra-Detailed Walkable Imperial Gate (券脸石, 锁口石, 9x9/7x7 门钉, 铺首衔环, 包叶, 门枕石, 须弥座)
  function imperialGate(cx,cz,totalW,depth,archW,wallH,roofH,opts={}){
   const {doubleEave=true,sideArch=false,axis='z',roofColor=GOLD,gateHeight=4.6,heroDetail=false,name='',plaqueFacing='south'}=opts;
   if(axis==='z'){
@@ -825,6 +1012,8 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
      wall(cx+sgn*(archW/2+innerPier+sideArchW+outerPier/2),wallH/2,cz,outerPier,wallH,depth,RED_WALL);
      const sx=cx+sgn*(archW/2+innerPier+sideArchW/2);
      mbl(sx,gateHeight+.32,cz,sideArchW+.5,.48,depth+.35,MARBLE);
+     // White marble voussoir arch ring & keystone (券脸石/锁口石)
+     for(let v=-2;v<=2;v++)mbl(sx+v*.72,gateHeight+.18+(2-Math.abs(v))*.08,cz+depth/2+.16,.56,.34,.22,v===0?MARBLE:MARBLE_MID);
      for(const cs of [-1,1])addD(sx+cs*(sideArchW/2-.32),gateHeight-.28,cz,.62,.58,depth+.12,RED_DARK);
     }
    }else{
@@ -833,17 +1022,42 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    const lintelH=Math.max(1.4,wallH-gateHeight);
    add(cx,gateHeight+lintelH/2,cz,totalW,lintelH,depth+.15,RED_WALL);
    mbl(cx,gateHeight+.22,cz,archW+.7,.46,depth+.38,MARBLE);
+   // Multi-ring white-marble voussoirs & carved keystone (券脸石 / 锁口石) on main arch
+   for(const fz of [depth/2+.18,-(depth/2+.18)]){
+    const vCount=7;
+    for(let v=0;v<vCount;v++){
+     const t=(v-(vCount-1)/2)/((vCount-1)/2);
+     const vx=cx+t*(archW/2-.18);
+     const vy=gateHeight+.26+(1-t*t)*.42;
+     mbl(vx,vy,cz+fz,v===3?.72:.54,v===3?.52:.36,.24,v===3?MARBLE:MARBLE_MID);
+    }
+   }
    for(const sgn of [-1,1]){
     addD(cx+sgn*(archW/2-.42),gateHeight-.25,cz,.84,.52,depth+.14,RED_DARK);
     addD(cx+sgn*(archW/2-.18),gateHeight-.72,cz,.38,.46,depth+.14,RED_DARK);
+    // Carved marble door-pillow stones (门枕石) at gate base
+    mbl(cx+sgn*(archW/2+.36),.42,cz+depth/2+.22,.68,.84,.72,MARBLE);
+    addD(cx+sgn*(archW/2+.36),.88,cz+depth/2+.22,.56,.26,.58,MARBLE_MID);
    }
+   // Sumeru-style cornice & plinth molding + cornice dentils around gate bastion
    mbl(cx,wallH+.35,cz,totalW+1.4,.68,depth+1.4,MARBLE);
    addD(cx,wallH-.05,cz,totalW+.9,.24,depth+.9,MARBLE_DARK);
+   for(let gx=-totalW/2+.9;gx<=totalW/2-.9;gx+=1.4){
+    for(const sz of [-1,1])addD(cx+gx,wallH-.22,cz+sz*(depth/2+.36),.36,.18,.26,MARBLE_MID);
+   }
+   addD(cx,.55,cz,totalW+.6,1.10,depth+.55,MARBLE_DARK);
+   mbl(cx,1.15,cz,totalW+.7,.18,depth+.65,MARBLE_MID);
+   // Full 9x9 (hero) or 7x7 (standard) golden 门钉 studs, bronze 铺首 knockers & gilded corner strap hinges (包叶)
+   const nStud=heroDetail?9:7;
    for(const sgn of [-1,1]){
     const dx=cx+sgn*(archW/2-.22);
     add(dx,gateHeight/2,cz+depth/2-1.35,.28,gateHeight-.3,2.5,RED_DARK);
-    for(let r=0;r<5;r++)for(let c=0;c<4;c++)addD(dx-sgn*.18,.8+r*.72,cz+depth/2-2.25+c*.55,.10,.13,.13,GOLD_BRIGHT);
-    addD(dx-sgn*.20,2.2,cz+depth/2-1.4,.14,.42,.42,BRONZE_LIT);
+    for(let r=0;r<nStud;r++)for(let c=0;c<Math.min(5,nStud);c++){
+     addD(dx-sgn*.17,.65+r*((gateHeight-1.1)/(nStud-1)),cz+depth/2-2.32+c*.48,.09,.10,.10,GOLD_BRIGHT);
+    }
+    addD(dx-sgn*.20,2.2,cz+depth/2-1.35,.14,.44,.44,BRONZE_LIT);
+    addD(dx-sgn*.23,2.05,cz+depth/2-1.35,.10,.22,.22,GOLD_BRIGHT);
+    for(const hy of [.55,gateHeight-.75])addD(dx-sgn*.16,hy,cz+depth/2-2.45,.12,.38,.28,GOLD_DEEP);
    }
    const hallW=Math.min(totalW-4,34),hallD=depth+.6,hallH=Math.max(3.8,roofH*.72);
    palaceHall(cx,cz,hallW,hallD,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:true,name,plaqueFacing,solid:false,roofColor,heroDetail});
@@ -853,28 +1067,51 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    const lintelH=Math.max(1.6,wallH-gateHeight);
    add(cx,gateHeight+lintelH/2,cz,depth+.15,lintelH,totalW,RED_WALL);
    mbl(cx,gateHeight+.22,cz,depth+.38,.46,archW+.7,MARBLE);
+   for(const fx of [depth/2+.18,-(depth/2+.18)]){
+    for(let v=-2;v<=2;v++)mbl(cx+fx,gateHeight+.24+(2-Math.abs(v))*.10,cz+v*.82,.24,.36,v===0?.68:.50,v===0?MARBLE:MARBLE_MID);
+   }
    mbl(cx,wallH+.35,cz,depth+1.4,.68,totalW+1.4,MARBLE);
+   addD(cx,wallH-.05,cz,depth+.9,.24,totalW+.9,MARBLE_DARK);
    const hallW=Math.min(totalW-4,26),hallH=4.4;
    palaceHall(cx,cz,hallW,depth+.6,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:Boolean(name),name,plaqueFacing,solid:false,roofColor,rotated:true});
   }
  }
 
- // Ultra-Detailed Iconic Corner Tower (紫禁城角楼 — 十字重檐歇山顶)
+ // Ultra-Detailed Iconic Corner Tower (紫禁城角楼 — 十字重檐歇山顶 + 须弥座台基 + 彩画棂窗)
  function cornerTower(cx,cz,name=''){
   wall(cx,5.0,cz,11.0,10.0,11.0,RED_WALL);
   mbl(cx,.65,cz,11.8,1.3,11.8,MARBLE_DARK);
+  sumeruWaist(cx,cz,11.4,11.4,1.3,2.5);
   mbl(cx,10.35,cz,12.2,.7,12.2,MARBLE);
+  addD(cx,9.88,cz,11.6,.22,11.6,MARBLE_DARK);
   marbleBalustrade(cx-5.7,cz+5.7,cx+5.7,cz+5.7,10.7);
   marbleBalustrade(cx-5.7,cz-5.7,cx+5.7,cz-5.7,10.7);
   marbleBalustrade(cx-5.7,cz-5.7,cx-5.7,cz+5.7,10.7);
   marbleBalustrade(cx+5.7,cz-5.7,cx+5.7,cz+5.7,10.7);
   add(cx,12.4,cz,8.8,3.4,5.4,RED);
   add(cx,12.4,cz,5.4,3.4,8.8,RED);
-  detailedRoof(cx,14.2,cz,12.0,7.0,3.3,{doubleEave:false,gable:true,beasts:4});
-  detailedRoof(cx,14.2,cz,7.0,12.0,3.3,{doubleEave:false,gable:true,beasts:4});
+  // Polychrome architrave & lattice windows on lower cross-hall
+  for(const sgn of [-1,1]){
+   addD(cx,13.85,cz+sgn*2.76,8.8,.32,.14,GOLD_BRIGHT);
+   addD(cx+sgn*2.76,13.85,cz,.14,.32,8.8,GOLD_BRIGHT);
+   lit(cx,12.3,cz+sgn*2.76,3.4,1.5,.10,WINDOW_GLOW);
+   lit(cx+sgn*2.76,12.3,cz,.10,1.5,3.4,WINDOW_GLOW);
+   for(const m of [-1.0,0,1.0]){
+    addD(cx+m,12.3,cz+sgn*2.82,.08,1.56,.08,RED_DARK);
+    addD(cx+sgn*2.82,12.3,cz+m,.08,1.56,.08,RED_DARK);
+   }
+  }
+  detailedRoof(cx,14.2,cz,12.0,7.0,3.3,{doubleEave:false,gable:true,beasts:4,heroDetail:true});
+  detailedRoof(cx,14.2,cz,7.0,12.0,3.3,{doubleEave:false,gable:true,beasts:4,heroDetail:true});
   add(cx,17.8,cz,4.8,2.4,4.8,RED);
   lit(cx,17.8,cz,5.0,1.2,2.4,WINDOW_GLOW);
   lit(cx,17.8,cz,2.4,1.2,5.0,WINDOW_GLOW);
+  for(const m of [-.75,0,.75]){
+   for(const sgn of [-1,1]){
+    addD(cx+m,17.8,cz+sgn*2.52,.07,1.24,.07,RED_DARK);
+    addD(cx+sgn*2.52,17.8,cz+m,.07,1.24,.07,RED_DARK);
+   }
+  }
   detailedPyramidalRoof(cx,19.2,cz,7.6,3.6,{color:GOLD,doubleEave:false});
   if(name){
    const pf=cz>0?'south':'north';
