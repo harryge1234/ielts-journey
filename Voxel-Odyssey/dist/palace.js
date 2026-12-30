@@ -406,7 +406,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
  }
 
- // Sumeru Pedestal Waist Molding (须弥座 上枭 / 束腰 / 间柱 / 下枋) around vertical terrace faces!
+ // Sumeru Pedestal Waist Molding (须弥座 上枭 / 束腰 / 间柱 / 下枋 + 仰莲覆莲齿饰) around vertical terrace faces!
  function sumeruWaist(cx,cz,w,d,yBot,yTop){
   const h=yTop-yBot,midY=(yBot+yTop)/2;
   mbl(cx,yTop-.12,cz,w+.32,.22,d+.32,MARBLE);
@@ -418,6 +418,19 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
   for(let z=cz-d/2+2;z<=cz+d/2-2;z+=step){
    for(const sx of [-1,1])mbl(cx+sx*(w/2+.10),midY,z,.22,h*.52,.38,MARBLE);
+  }
+  // Carved upper/lower lotus-petal (仰莲 / 覆莲) dentils every 1.2m
+  for(let x=cx-w/2+.8;x<=cx+w/2-.8;x+=1.2){
+   for(const sz of [-1,1]){
+    addD(x,yTop-.26,cz+sz*(d/2+.18),.56,.14,.14,MARBLE_MID);
+    addD(x,yBot+.26,cz+sz*(d/2+.18),.56,.14,.14,MARBLE);
+   }
+  }
+  for(let z=cz-d/2+.8;z<=cz+d/2-.8;z+=1.2){
+   for(const sx of [-1,1]){
+    addD(cx+sx*(w/2+.18),yTop-.26,z,.14,.14,.56,MARBLE_MID);
+    addD(cx+sx*(w/2+.18),yBot+.26,z,.14,.14,.56,MARBLE);
+   }
   }
  }
 
@@ -583,6 +596,33 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     for(const sx of [-1,1]){
      addD(cx+sx*(tw/2-.16),y-.03,rz,.38,.10,.10,i%2===0?RED_DARK:GOLD_DEEP);
      addD(cx+sx*(tw/2-.36),y-.15,rz,.30,.10,.10,i%2===0?GOLD_DEEP:TEAL);
+    }
+   }
+
+   // Fine 瓦垄 horizontal tile-course step seams along lower half of heroDetail roofs + corner 戗脊 accents
+   if(heroDetail){
+    const cStep=.55;
+    const cCount=Math.max(6,Math.min(54,Math.floor((tw-1.6)/cStep)));
+    for(let row=0;row<4;row++){
+     const rf=(row+.6)/9.0;
+     const rd=td*(1-Math.pow(rf,1.24)*(t===tiers-1?.85:.29));
+     const ry=y+Math.pow(rf,1.24)*th+.08;
+     const spanX=tw*(gable&&t===tiers-1?(1-rf*.20):(1-rf*(t===tiers-1?.52:.22)))-1.4;
+     for(let c=0;c<=cCount;c++){
+      const rx=cx-spanX/2+c*spanX/cCount;
+      for(const sz of [-1,1]){
+       tileD(rx,ry,cz+sz*(rd/2+.06),.26,.08,.10,row%2===0?GOLD_RIDGE:edgeCol);
+      }
+     }
+    }
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+     for(let qi=1;qi<=5;qi++){
+      const qf=qi/6;
+      const qx=cx+sx*(tw/2*(1-qf*(gable&&t===tiers-1?.19:.48))+.18);
+      const qz=cz+sz*(td/2*(1-Math.pow(qf,1.24)*(t===tiers-1?.82:.28))+.18);
+      const qy=y+Math.pow(qf,1.24)*th+.22;
+      tileD(qx,qy,qz,.28,.16,.28,qi%2===0?GOLD_BRIGHT:GOLD_DEEP);
+     }
     }
    }
 
@@ -981,14 +1021,21 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
 
   if(plaque){
-   const py=baseY+wallH-.62,pw=Math.max(2.6,Math.min(hw*.28,5.6)),ph=Math.max(1.05,pw*.36);
+   const py=baseY+wallH-.30,pw=Math.max(3.0,Math.min(hw*.30,6.2)),ph=Math.max(1.2,pw*.36);
    if(name){
     const isEW=plaqueFacing==='east'||plaqueFacing==='west';
-    const px=isEW?cx+(plaqueFacing==='east'?hw/2+.26:-(hw/2+.26)):cx;
-    const pz=isEW?cz:cz+(plaqueFacing==='north'?-(hd/2+.26):hd/2+.26);
+    const outX=square?hw/2+1.78:hw/2+1.96;
+    const outZ=square?hd/2+1.78:hd/2+1.86;
+    const px=isEW?cx+(plaqueFacing==='east'?outX:-outX):cx;
+    const pz=isEW?cz:cz+(plaqueFacing==='north'?-outZ:outZ);
     mountPlaque(name,px,py,pz,pw,ph,{facing:plaqueFacing,style:plaqueStyle});
+    // Twin gilded hanging rods connecting plaque frame up to eave overhang
+    for(const rOff of [-pw*.32,pw*.32]){
+     addD(isEW?px:px+rOff,py+ph/2+.36,isEW?pz+rOff:pz,.10,.72,.10,GOLD_DEEP);
+    }
    }else{
-    const pz=cz+hd/2+.22;
+    const outZ=square?hd/2+1.78:hd/2+1.86;
+    const pz=cz+outZ;
     addD(cx,py,pz,pw+.36,1.62,.30,GOLD_BRIGHT);
     addD(cx,py,pz+.12,pw-.16,1.18,.18,BLUE);
     for(const ox of [-pw*.24,0,pw*.24])lit(cx+ox,py,pz+.21,pw*.14,.58,.08,GOLD_BRIGHT);
@@ -1248,7 +1295,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  for(const sgn of [-1,1]){
   wall(sgn*31,3.8,195.9,7.2,7.6,15.8,RED_WALL);
   mbl(sgn*31,7.85,195.9,8.0,.55,16.4,MARBLE);
-  palaceHall(sgn*31,195.9,6.2,14.8,3.8,3.4,{baseY:8.1,doubleEave:false,gable:true,plaque:false,solid:false});
+  palaceHall(sgn*31,195.9,6.2,14.8,3.8,3.4,{baseY:8.1,doubleEave:false,gable:true,plaque:true,name:sgn===1?'东雁翅楼':'西雁翅楼',plaqueFacing:sgn===1?'west':'east',solid:false});
   detailedPyramidalRoof(sgn*31,12.2,203.2,7.6,3.8,{color:GOLD});
   detailedPyramidalRoof(sgn*31,12.2,188.5,7.6,3.8,{color:GOLD});
  }
@@ -1319,6 +1366,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  for(const sgn of [-1,1]){
   wall(sgn*72,3.1,88,6.4,6.2,62,RED);
   detailedRoof(sgn*72,6.4,88,9.2,64,3.4,{doubleEave:false,gable:false,beasts:2});
+  mountPlaque(sgn===1?'东庑':'西庑',sgn*67.3,5.6,88,3.6,1.3,{facing:sgn===1?'west':'east'});
   palaceHall(sgn*68,88,12,24,6.4,4.8,{doubleEave:true,gable:true,plaque:true,name:sgn===1?'体仁阁':'弘义阁',plaqueFacing:sgn===1?'west':'east',rotated:false});
   wall(sgn*72,3.1,10,6.4,6.2,86,RED);
   detailedRoof(sgn*72,6.4,10,9.2,88,3.4,{doubleEave:false,gable:false,beasts:2});
@@ -1577,6 +1625,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  for(const a of [-4.4,4.4])for(const b of [-6.2,6.2])wall(tx+a,top+2.2,tz+b,.55,4.4,.55,PILLAR);
  detailedRoof(tx,top+4.6,tz,32,16.5,7.6,{color:GOLD,doubleEave:true,gable:true,beasts:8,heroDetail:true});
  mountPlaque('神武门',tx,6.0,tz+7.45,5.0,1.55,{facing:'south'});
+ mountPlaque('神武门',tx,top+4.15,tz+8.35,5.4,1.7,{facing:'south'});
 
  const towerLight=crystalModel(tx,tz,s.crystal);
  towerLight.position.y=top+1.35;towerLight.scale.setScalar(.85);
