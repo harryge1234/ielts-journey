@@ -158,6 +158,57 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  const RED='#96221e',RED_DARK='#681513',RED_WALL='#a32822',PILLAR='#b92e24';
  const GOLD='#e8b32b',GOLD_DEEP='#c28b18',GOLD_BRIGHT='#ffdc62',GOLD_RIDGE='#f7ca48';
  const BLACK_TILE='#222830',GREEN_TILE='#257d50',GREEN_TRIM='#2e9b62';
+
+ // Crisp Imperial Calligraphy Name Plaque (匾额) — guarded for headless Node tests!
+ const plaqueGeo=new T.PlaneGeometry(1,1);
+ function mountPlaque(name,cx,py,pz,w,h,opts={}){
+  if(!name)return;
+  const {facing='south',style='blue'}=opts;
+  const isEW=facing==='east'||facing==='west';
+  const sign=(facing==='south'||facing==='east')?1:-1;
+  // 3D gilded plaque backing frame
+  addD(cx,py,pz,isEW?.24:w+.34,h+.32,isEW?w+.34:.24,GOLD_BRIGHT);
+  addD(cx+(isEW?sign*.08:0),py,pz+(isEW?0:sign*.08),isEW?.14:w+.08,h+.08,isEW?w+.08:.14,style==='red'?'#6e1814':'#112d58');
+  if(typeof document==='undefined'||!document.createElement)return;
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=192;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  // Lacquer field
+  ctx.fillStyle=style==='red'?'#6e1814':'#112d58';
+  ctx.fillRect(0,0,512,192);
+  // Subtle inner vignette
+  const grad=ctx.createLinearGradient(0,0,0,192);
+  grad.addColorStop(0,'rgba(255,220,120,0.08)');
+  grad.addColorStop(0.5,'rgba(0,0,0,0)');
+  grad.addColorStop(1,'rgba(0,0,0,0.22)');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,512,192);
+  // Double gilded dragon-scroll border & corner fretwork
+  ctx.strokeStyle='#f7d060';ctx.lineWidth=14;ctx.strokeRect(7,7,498,178);
+  ctx.strokeStyle='#b88424';ctx.lineWidth=4;ctx.strokeRect(22,22,468,148);
+  ctx.fillStyle='#f7d060';
+  for(const [rx,ry] of [[18,18],[482,18],[18,162],[482,162]])ctx.fillRect(rx,ry,12,12);
+  // Crisp imperial gold calligraphy
+  const fSize=name.length<=2?108:name.length===3?92:name.length===4?76:60;
+  ctx.font=`bold ${fSize}px "Songti SC","STSong","SimSun","Kaiti SC",serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(0,0,0,0.55)';
+  ctx.fillText(name,258,100);
+  ctx.fillStyle='#ffe584';
+  ctx.fillText(name,256,97);
+  const tex=new T.CanvasTexture(canvas);
+  if('SRGBColorSpace' in T)tex.colorSpace=T.SRGBColorSpace;
+  tex.needsUpdate=true;
+  palaceTextures.push(tex);
+  const mat=new T.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-1});
+  const mesh=new T.Mesh(plaqueGeo,mat);
+  mesh.scale.set(w,h,1);
+  if(facing==='south'){mesh.position.set(cx,py,pz+.165);}
+  else if(facing==='north'){mesh.position.set(cx,py,pz-.165);mesh.rotation.y=Math.PI;}
+  else if(facing==='east'){mesh.position.set(cx+.165,py,pz);mesh.rotation.y=Math.PI/2;}
+  else{mesh.position.set(cx-.165,py,pz);mesh.rotation.y=-Math.PI/2;}
+  world.add(mesh);
+ }
  const MARBLE='#ede7db',MARBLE_MID='#d5cdc0',MARBLE_DARK='#b3aa9a',GRANITE='#7e7a72',CURB='#625f58';
  const TEAL='#19675c',BLUE='#1c4780',BRONZE='#7c5b2d',BRONZE_LIT='#b88b3f';
  const WATER='#2f7d92',WATER_DEEP='#1c5569',PINE='#275236',PINE2='#376944',PINE3='#467c52';
@@ -370,7 +421,58 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
  }
 
- // Walkable White Marble Staircase — steps strictly below yEnd (zero terrace overlap!) + carved 丹陛御路
+ // Grounded Stepped White-Marble Stair Balustrade (踏跺望柱华板栏杆 + 抱鼓石) — zero floating parts!
+ function steppedStairRail(railPos,startCoord,endCoord,yStart,yEnd,count,axis,isInner=false){
+  const isZ=axis==='z';
+  const delta=(endCoord-startCoord)/count;
+  const stepLen=Math.abs(delta);
+  const dir=delta>=0?1:-1;
+  const rw=isInner?.28:.38;
+  const putM=(longPos,y,latPos,longW,h,latW,c)=>isZ?mbl(latPos,y,longPos,latW,h,longW,c):mbl(longPos,y,latPos,longW,h,latW,c);
+  const putD=(longPos,y,latPos,longW,h,latW,c)=>isZ?addD(latPos,y,longPos,latW,h,longW,c):addD(longPos,y,latPos,longW,h,latW,c);
+
+  for(let i=0;i<count;i++){
+   const y=yStart+(yEnd-yStart)*(i+1)/(count+1);
+   const pos=startCoord+delta*(i+.5);
+   const segL=stepLen+.06;
+   // Grounded cheek wall / plinth (踏跺地栿) anchored solidly down into the stair tread below
+   const plinthBot=i===0?yStart:Math.max(yStart,y-.65);
+   const plinthTop=y+.18;
+   putM(pos,(plinthBot+plinthTop)/2,railPos,segL,plinthTop-plinthBot,rw+.08,MARBLE_MID);
+   // Carved 华板 baluster panel with recessed shadow frame & raised central relief medallion
+   putM(pos,y+.46,railPos,segL,.42,isInner?.16:.20,MARBLE);
+   if(stepLen>.32){
+    putD(pos,y+.46,railPos,Math.max(.18,stepLen-.20),.26,isInner?.20:.24,MARBLE_DARK);
+    putM(pos,y+.46,railPos,Math.max(.14,stepLen*.48),.18,isInner?.24:.28,MARBLE);
+   }
+   // Mid-rail (净瓶柱下枋) + miniature 净瓶柱 balusters + beveled 寻杖 top handrail
+   putM(pos,y+.72,railPos,segL,.08,rw-.04,MARBLE_MID);
+   putM(pos,y+.82,railPos,isInner?.12:.14,.16,isInner?.12:.14,MARBLE);
+   putM(pos,y+.94,railPos,segL,.12,rw,MARBLE);
+   putM(pos,y+1.02,railPos,segL,.05,rw-.10,MARBLE_MID);
+
+   // Carved 5-part 望柱 newel posts at start, every 3 steps, and top landing
+   if(i===0||i===count-1||i%3===0){
+    const pw=isInner?.32:.42;
+    putM(pos,y+.16,railPos,pw,.30,pw,MARBLE_MID);
+    putM(pos,y+.64,railPos,pw-.10,.78,pw-.10,MARBLE);
+    putM(pos,y+1.06,railPos,pw-.02,.10,pw-.02,MARBLE_MID);
+    putM(pos,y+1.22,railPos,pw-.06,.20,pw-.06,MARBLE);
+    putM(pos,y+1.38,railPos,pw-.18,.14,pw-.18,MARBLE);
+   }
+  }
+
+  // Sculpted 抱鼓石 (imperial drum stone terminal) firmly seated at the bottom step (startCoord)
+  const gPos=startCoord-dir*.28;
+  const baseW=isInner?.36:.48;
+  putM(gPos,yStart+.16,railPos,.64,.32,baseW+.08,MARBLE_MID);
+  putM(gPos,yStart+.52,railPos,.56,.44,baseW,MARBLE);
+  putD(gPos,yStart+.58,railPos,.38,.36,baseW+.06,MARBLE_DARK);
+  putM(gPos,yStart+.84,railPos,.44,.32,baseW-.04,MARBLE);
+  putM(gPos,yStart+1.06,railPos,.26,.16,baseW-.12,MARBLE_MID);
+ }
+
+ // Walkable White Marble Staircase — steps strictly below yEnd (zero terrace overlap!) + stepped balustrades & 丹陛御路
  function marbleStairs(cx,zStart,zEnd,width,yStart,yEnd,opts={}){
   const {dragonRamp=false,axis='z'}=opts;
   const count=Math.max(1,Math.ceil(Math.abs(yEnd-yStart)/.30));
@@ -382,29 +484,24 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     platform(cx,z,width,stepD,y,MARBLE);
     addD(cx,y-.06,z,width+.08,.07,stepD-.04,MARBLE_MID);
    }
-   const midZ=(zStart+zEnd)/2,len=Math.abs(zEnd-zStart),midY=(yStart+yEnd)/2;
    for(const side of [-1,1]){
-    const rx=cx+side*(width/2+.35);
-    mbl(rx,midY+.48,midZ,.52,1.08,len+.3,MARBLE);
-    mbl(rx,midY+1.06,midZ,.62,.16,len+.4,MARBLE_MID);
-    for(let k=0;k<=3;k++){
-     const pz=zStart+(zEnd-zStart)*k/3,py=yStart+(yEnd-yStart)*k/3;
-     mbl(rx,py+.68,pz,.44,1.25,.44,MARBLE);
-     mbl(rx,py+1.38,pz,.30,.18,.30,MARBLE_MID);
-    }
+    steppedStairRail(cx+side*(width/2+.34),zStart,zEnd,yStart,yEnd,count,'z',false);
    }
    if(dragonRamp){
     for(let i=0;i<count;i++){
-     const y=yStart+(yEnd-yStart)*(i+1)/(count+1)+.09;
+     const y=yStart+(yEnd-yStart)*(i+1)/(count+1);
      const z=zStart+dz*(i+.5);
-     mbl(cx,y,z,3.6,.18,stepD+.04,MARBLE);
-     addD(cx,y+.10,z,2.7,.06,stepD*.78,MARBLE_MID);
-     addD(cx,y+.14,z,i%2?1.8:1.2,.05,stepD*.55,i%2?GOLD_BRIGHT:GOLD_DEEP);
-     addD(cx+(i%2?.65:-.65),y+.15,z,.45,.06,stepD*.45,MARBLE);
+     // Stepped marble bed & border curbs seated solidly on each tread
+     mbl(cx,y+.08,z,3.6,.18,stepD+.05,MARBLE);
+     for(const cs of [-1,1])mbl(cx+cs*1.66,y+.18,z,.28,.08,stepD+.05,MARBLE_MID);
+     // Wave base + alternating golden/ivory carved dragon relief + flaming pearl
+     addD(cx,y+.18,z,2.9,.06,stepD*.84,MARBLE_DARK);
+     addD(cx,y+.22,z,i%2?2.1:1.4,.05,stepD*.62,i%2?GOLD_BRIGHT:GOLD_DEEP);
+     addD(cx+(i%2?.72:-.72),y+.24,z,.48,.06,stepD*.48,MARBLE);
+     if(i%3===1)addD(cx,y+.26,z,.30,.06,.30,GOLD_BRIGHT);
     }
     for(const side of [-1,1]){
-     mbl(cx+side*2.05,midY+.46,midZ,.42,.95,len+.1,MARBLE);
-     mbl(cx+side*2.05,midY+.98,midZ,.50,.14,len+.2,MARBLE_MID);
+     steppedStairRail(cx+side*2.02,zStart,zEnd,yStart,yEnd,count,'z',true);
     }
    }
   }else{
@@ -415,11 +512,8 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     platform(x,cx,stepW,width,y,MARBLE);
     addD(x,y-.06,cx,stepW-.04,.07,width+.08,MARBLE_MID);
    }
-   const midX=(zStart+zEnd)/2,len=Math.abs(zEnd-zStart),midY=(yStart+yEnd)/2;
    for(const side of [-1,1]){
-    const rz=cx+side*(width/2+.35);
-    mbl(midX,midY+.48,rz,len+.3,1.08,.52,MARBLE);
-    mbl(midX,midY+1.06,rz,len+.4,.16,.62,MARBLE_MID);
+    steppedStairRail(cx+side*(width/2+.34),zStart,zEnd,yStart,yEnd,count,'x',false);
    }
   }
  }
@@ -461,6 +555,15 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     for(const sx of [-1,1]){
      add(cx+sx*(tw/2-.48),y-.14,dz,.88,.28,.34,TEAL);
      addD(cx+sx*(tw/2-.68),y-.38,dz,.54,.20,.26,GOLD_DEEP);
+    }
+   }
+
+   // Exposed Flying Rafter Tails (飞椽) under tier 0 eaves on hero buildings
+   if(heroDetail&&t===0){
+    const rfStep=1.15,rfN=Math.max(6,Math.min(44,Math.floor((tw-1.4)/rfStep)));
+    for(let i=0;i<=rfN;i++){
+     const rx=cx-(tw-1.4)/2+i*(tw-1.4)/rfN;
+     for(const sz of [-1,1])addD(rx,y-.04,cz+sz*(td/2-.18),.14,.14,.42,i%2===0?RED_DARK:GOLD_DEEP);
     }
    }
 
@@ -597,7 +700,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
 
  // 5x Museum-Grade Palace Hall
  function palaceHall(cx,cz,w,d,wallH,roofH,opts={}){
-  const {baseY=0,doubleEave=true,gable=false,square=false,plaque=true,solid=true,roofColor=GOLD,trimColor=null,beasts=6,twoStory=false,rotated=false,throne=false,heroDetail=false}=opts;
+  const {baseY=0,doubleEave=true,gable=false,square=false,plaque=true,name='',plaqueFacing='south',plaqueStyle='blue',solid=true,roofColor=GOLD,trimColor=null,beasts=6,twoStory=false,rotated=false,throne=false,heroDetail=false}=opts;
   const hw=rotated?d:w,hd=rotated?w:d;
   const coreW=hw-2.8,coreD=hd-2.8;
   if(solid)wall(cx,baseY+wallH/2,cz,coreW,wallH,coreD,RED);
@@ -624,7 +727,13 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     addD(px,baseY+1.22,pz,.68,.12,.68,GOLD_DEEP);
     add(px,baseY+wallH/2+.15,pz,.62,wallH-.6,.62,PILLAR);
     addD(px,baseY+wallH-.62,pz,.74,.28,.74,TEAL);
-    if(i<colX)addD(px+.58,baseY+wallH-.86,pz,.56,.34,.22,GOLD_BRIGHT);
+    if(i<colX){
+     const bxMid=px+(hw-1.3)/colX/2;
+     addD(px+.58,baseY+wallH-.86,pz,.56,.34,.22,GOLD_BRIGHT);
+     // 金龙和玺彩画 (alternating gilded 枋心 & 箍头 medallions along architrave)
+     addD(bxMid,baseY+wallH-.42,pz+sz*.24,Math.min(1.8,(hw-1.3)/colX*.46),.26,.08,GOLD_BRIGHT);
+     addD(bxMid,baseY+wallH-.42,pz+sz*.28,Math.min(.9,(hw-1.3)/colX*.22),.14,.06,TEAL);
+    }
     if(i>0)addD(px-.58,baseY+wallH-.86,pz,.56,.34,.22,GOLD_BRIGHT);
    }
   }
@@ -648,6 +757,13 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     const fz=cz+sz*(coreD/2+.08);
     mbl(bx,baseY+.80,fz+sz*.12,bw+.35,.22,.42,MARBLE);
     add(bx,baseY+.78+doorH/2,fz,bw+.18,doorH,.22,RED_DARK);
+    // Molded red-lacquer side jambs (抱框)
+    for(const jSide of [-1,1])addD(bx+jSide*(bw/2+.10),baseY+.82+doorH/2,fz+sz*.10,.14,doorH+.08,.12,RED_DARK);
+    // Upper transom (横披 / 亮子) bar + golden mullion accents above doorH
+    if(doorH+1.2<wallH-1.0){
+     addD(bx,baseY+.92+doorH,fz+sz*.10,bw+.24,.18,.12,GOLD_BRIGHT);
+     for(const tx of [-.28,0,.28])addD(bx+tx*bw,baseY+1.22+doorH,fz+sz*.10,.08,.44,.08,GOLD_DEEP);
+    }
     if(throne&&isCenter&&sz===1){
      addD(bx,baseY+.82+doorH/2,fz+.08,bw-.15,doorH-.18,.18,'#26120e');
      addD(bx,baseY+2.45,fz+.12,bw-.45,2.4,.12,GOLD_DEEP);
@@ -663,6 +779,8 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
      addD(bx,baseY+.82+doorH*.35,fz+sz*.09,bw-.24,doorH*.10,.10,GOLD_BRIGHT);
      addD(bx,baseY+.82+doorH*.18,fz+sz*.08,bw-.26,doorH*.22,.10,RED);
      addD(bx,baseY+.82+doorH*.18,fz+sz*.12,bw-.52,doorH*.14,.06,GOLD_DEEP);
+     // Gilded bronze door-pull rings (铜鎏金门环) on lower 裙板 panels
+     for(const rx of [-.22,.22])addD(bx+rx*bw,baseY+.82+doorH*.26,fz+sz*.15,.14,.14,.06,GOLD_BRIGHT);
     }
    }
   }
@@ -676,11 +794,19 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   }
 
   if(plaque){
-   const pz=cz+hd/2+.22,py=baseY+wallH-.62,pw=Math.min(hw*.26,5.6);
-   addD(cx,py,pz,pw+.36,1.62,.30,GOLD_BRIGHT);
-   addD(cx,py,pz+.12,pw-.16,1.18,.18,BLUE);
-   for(const ox of [-pw*.24,0,pw*.24])lit(cx+ox,py,pz+.21,pw*.14,.58,.08,GOLD_BRIGHT);
-   for(const sx of [-1,1])addD(cx+sx*(pw*.36),py+.95,pz+.06,.10,.45,.10,RED);
+   const py=baseY+wallH-.62,pw=Math.max(2.6,Math.min(hw*.28,5.6)),ph=Math.max(1.05,pw*.36);
+   if(name){
+    const isEW=plaqueFacing==='east'||plaqueFacing==='west';
+    const px=isEW?cx+(plaqueFacing==='east'?hw/2+.26:-(hw/2+.26)):cx;
+    const pz=isEW?cz:cz+(plaqueFacing==='north'?-(hd/2+.26):hd/2+.26);
+    mountPlaque(name,px,py,pz,pw,ph,{facing:plaqueFacing,style:plaqueStyle});
+   }else{
+    const pz=cz+hd/2+.22;
+    addD(cx,py,pz,pw+.36,1.62,.30,GOLD_BRIGHT);
+    addD(cx,py,pz+.12,pw-.16,1.18,.18,BLUE);
+    for(const ox of [-pw*.24,0,pw*.24])lit(cx+ox,py,pz+.21,pw*.14,.58,.08,GOLD_BRIGHT);
+    for(const sx of [-1,1])addD(cx+sx*(pw*.36),py+.95,pz+.06,.10,.45,.10,RED);
+   }
   }
 
   if(square)detailedPyramidalRoof(cx,baseY+wallH+.35,cz,hw+3.4,roofH,{color:roofColor,trimColor,doubleEave});
@@ -689,7 +815,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
 
  // 5x Monumental Walkable Imperial Gate
  function imperialGate(cx,cz,totalW,depth,archW,wallH,roofH,opts={}){
-  const {doubleEave=true,sideArch=false,axis='z',roofColor=GOLD,gateHeight=4.6,heroDetail=false}=opts;
+  const {doubleEave=true,sideArch=false,axis='z',roofColor=GOLD,gateHeight=4.6,heroDetail=false,name='',plaqueFacing='south'}=opts;
   if(axis==='z'){
    const sideW=(totalW-archW)/2;
    if(sideArch){
@@ -720,7 +846,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
     addD(dx-sgn*.20,2.2,cz+depth/2-1.4,.14,.42,.42,BRONZE_LIT);
    }
    const hallW=Math.min(totalW-4,34),hallD=depth+.6,hallH=Math.max(3.8,roofH*.72);
-   palaceHall(cx,cz,hallW,hallD,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:true,solid:false,roofColor,heroDetail});
+   palaceHall(cx,cz,hallW,hallD,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:true,name,plaqueFacing,solid:false,roofColor,heroDetail});
   }else{
    const sideW=(totalW-archW)/2;
    for(const sgn of [-1,1])wall(cx,wallH/2,cz+sgn*(archW/2+sideW/2),depth,wallH,sideW,RED_WALL);
@@ -729,12 +855,12 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    mbl(cx,gateHeight+.22,cz,depth+.38,.46,archW+.7,MARBLE);
    mbl(cx,wallH+.35,cz,depth+1.4,.68,totalW+1.4,MARBLE);
    const hallW=Math.min(totalW-4,26),hallH=4.4;
-   palaceHall(cx,cz,hallW,depth+.6,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:false,solid:false,roofColor,rotated:true});
+   palaceHall(cx,cz,hallW,depth+.6,hallH,roofH,{baseY:wallH+.68,doubleEave,gable:true,plaque:Boolean(name),name,plaqueFacing,solid:false,roofColor,rotated:true});
   }
  }
 
  // Ultra-Detailed Iconic Corner Tower (紫禁城角楼 — 十字重檐歇山顶)
- function cornerTower(cx,cz){
+ function cornerTower(cx,cz,name=''){
   wall(cx,5.0,cz,11.0,10.0,11.0,RED_WALL);
   mbl(cx,.65,cz,11.8,1.3,11.8,MARBLE_DARK);
   mbl(cx,10.35,cz,12.2,.7,12.2,MARBLE);
@@ -750,6 +876,10 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   lit(cx,17.8,cz,5.0,1.2,2.4,WINDOW_GLOW);
   lit(cx,17.8,cz,2.4,1.2,5.0,WINDOW_GLOW);
   detailedPyramidalRoof(cx,19.2,cz,7.6,3.6,{color:GOLD,doubleEave:false});
+  if(name){
+   const pf=cz>0?'south':'north';
+   mountPlaque(name,cx,8.2,cz+(cz>0?5.75:-5.75),4.2,1.5,{facing:pf});
+  }
  }
 
  // 5x Sculpted Hero Courtyard Props
@@ -854,7 +984,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    add(sgn*158,10.88,z,1.8,.88,2.6,RED_WALL);
    tileD(sgn*158,11.38,z,2.0,.18,2.8,GOLD);
   }
-  imperialGate(sgn*158,40,36,6.4,6.4,7.4,5.4,{axis:'x',doubleEave:true});
+  imperialGate(sgn*158,40,36,6.4,6.4,7.4,5.4,{axis:'x',doubleEave:true,name:sgn===1?'东华门':'西华门',plaqueFacing:sgn===1?'west':'east'});
   mbl(sgn*168,.12,40,22,.65,7.2,MARBLE);
   marbleBalustrade(sgn*159,36.6,sgn*177,36.6,.45);
   marbleBalustrade(sgn*159,43.4,sgn*177,43.4,.45);
@@ -872,12 +1002,12 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    add(sgn*x,10.88,-206,2.6,.88,1.8,RED_WALL);tileD(sgn*x,11.38,-206,2.8,.18,2.0,GOLD);
   }
  }
- for(const sx of [-1,1])for(const sz of [-1,1])cornerTower(sx*158,sz*206);
+ for(const sx of [-1,1])for(const sz of [-1,1])cornerTower(sx*158,sz*206,(sz>0?'南':'北')==='南'?(sx>0?'东南角楼':'西南角楼'):(sx>0?'东北角楼':'西北角楼'));
 
  // =========================================================================
  // 4. 午门 (MERIDIAN GATE / 五凤楼, z = +188) — Monumental U-shaped South Gate
  // =========================================================================
- imperialGate(0,188,54,8.6,8.0,7.6,6.4,{doubleEave:true,sideArch:true,gateHeight:5.2,heroDetail:true});
+ imperialGate(0,188,54,8.6,8.0,7.6,6.4,{doubleEave:true,sideArch:true,gateHeight:5.2,heroDetail:true,name:'午门'});
  for(const sgn of [-1,1]){
   wall(sgn*31,3.8,195.9,7.2,7.6,15.8,RED_WALL);
   mbl(sgn*31,7.85,195.9,8.0,.55,16.4,MARBLE);
@@ -935,15 +1065,15 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  // =========================================================================
  // 6. 协和门 / 熙和门 + 太和门 (GATE OF SUPREME HARMONY, z = +124)
  // =========================================================================
- imperialGate(0,124,38,7.4,8.6,5.8,5.6,{doubleEave:true,gateHeight:4.6,heroDetail:true});
+ imperialGate(0,124,38,7.4,8.6,5.8,5.6,{doubleEave:true,gateHeight:4.6,heroDetail:true,name:'太和门'});
  for(const sgn of [-1,1]){
   bronzeLion(sgn*10.5,134.5,1);
   incenseTripod(sgn*16.2,132.5,0);
   bronzeVat(sgn*21.5,130.5,0);
   wall(sgn*24.5,2.8,124,11,5.6,2.2,RED_WALL);tile(sgn*24.5,5.8,124,11.6,.45,3.0,GOLD);
-  imperialGate(sgn*36,124,14,5.2,5.6,4.8,3.6,{doubleEave:false,gateHeight:4.0});
+  imperialGate(sgn*36,124,14,5.2,5.6,4.8,3.6,{doubleEave:false,gateHeight:4.0,name:sgn===1?'昭德门':'贞度门'});
   wall(sgn*56,2.8,124,26,5.6,2.2,RED_WALL);tile(sgn*56,5.8,124,26.6,.45,3.0,GOLD);
-  imperialGate(sgn*70,140,18,5.4,6.4,5.0,3.8,{axis:'x',doubleEave:false,gateHeight:4.2});
+  imperialGate(sgn*70,140,18,5.4,6.4,5.0,3.8,{axis:'x',doubleEave:false,gateHeight:4.2,name:sgn===1?'协和门':'熙和门',plaqueFacing:sgn===1?'west':'east'});
  }
 
  // =========================================================================
@@ -952,7 +1082,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  for(const sgn of [-1,1]){
   wall(sgn*72,3.1,88,6.4,6.2,62,RED);
   detailedRoof(sgn*72,6.4,88,9.2,64,3.4,{doubleEave:false,gable:false,beasts:2});
-  palaceHall(sgn*68,88,12,24,6.4,4.8,{doubleEave:true,gable:true,plaque:false,rotated:false});
+  palaceHall(sgn*68,88,12,24,6.4,4.8,{doubleEave:true,gable:true,plaque:true,name:sgn===1?'体仁阁':'弘义阁',plaqueFacing:sgn===1?'west':'east',rotated:false});
   wall(sgn*72,3.1,10,6.4,6.2,86,RED);
   detailedRoof(sgn*72,6.4,10,9.2,88,3.4,{doubleEave:false,gable:false,beasts:2});
  }
@@ -1003,7 +1133,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  marbleStairs(46,-41.0,-29.0,7.0,0,3.6,{axis:'x'});
 
  // ★ 太和殿 (HALL OF SUPREME HARMONY / 金銮殿, z = +46)
- palaceHall(0,46,50,22,9.2,11.2,{baseY:3.6,doubleEave:true,gable:false,plaque:true,beasts:10,throne:true,heroDetail:true});
+ palaceHall(0,46,50,22,9.2,11.2,{baseY:3.6,doubleEave:true,gable:false,plaque:true,name:'太和殿',beasts:10,throne:true,heroDetail:true});
  sundial(15,59.5,3.6);
  grainMeasure(-15,59.5,3.6);
  bronzeCrane(9,59.2,3.6);
@@ -1014,39 +1144,39 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  bronzeVat(-25,58.5,3.6);
 
  // ★ 中和殿 (HALL OF CENTRAL HARMONY, z = +10)
- palaceHall(0,10,18,18,6.2,7.4,{baseY:3.6,doubleEave:false,square:true,plaque:false,heroDetail:true});
+ palaceHall(0,10,18,18,6.2,7.4,{baseY:3.6,doubleEave:false,square:true,plaque:true,name:'中和殿',heroDetail:true});
 
  // ★ 保和殿 (HALL OF PRESERVING HARMONY, z = -22)
- palaceHall(0,-22,40,18,7.8,9.2,{baseY:3.6,doubleEave:true,gable:true,plaque:true,beasts:8,heroDetail:true});
+ palaceHall(0,-22,40,18,7.8,9.2,{baseY:3.6,doubleEave:true,gable:true,plaque:true,name:'保和殿',beasts:8,heroDetail:true});
 
  // =========================================================================
  // 9. 外朝东路 (文华殿, 文渊阁-黑瓦绿剪边, 南三所-绿瓦) & 外朝西路 (武英殿)
  // =========================================================================
- imperialGate(110,136,24,5.4,6.4,5.0,3.8,{doubleEave:false,gateHeight:4.2});
- palaceHall(110,114,28,13,6.2,5.6,{doubleEave:false,gable:true,plaque:true,roofColor:GOLD});
+ imperialGate(110,136,24,5.4,6.4,5.0,3.8,{doubleEave:false,gateHeight:4.2,name:'文华门'});
+ palaceHall(110,114,28,13,6.2,5.6,{doubleEave:false,gable:true,plaque:true,name:'文华殿',roofColor:GOLD});
  raisedPond(110,99,18,5.5);
- palaceHall(110,82,24,11,7.8,5.2,{doubleEave:false,gable:true,plaque:true,roofColor:BLACK_TILE,trimColor:GREEN_TRIM,twoStory:true,heroDetail:true});
- for(const nz of [52,32]){
-  palaceHall(118,nz,24,10,5.2,4.2,{doubleEave:false,gable:true,plaque:false,roofColor:GREEN_TILE,trimColor:GOLD_DEEP});
+ palaceHall(110,82,24,11,7.8,5.2,{doubleEave:false,gable:true,plaque:true,name:'文渊阁',roofColor:BLACK_TILE,trimColor:GREEN_TRIM,twoStory:true,heroDetail:true});
+ for(const [nz,nName] of [[52,'南三所'],[32,'南三所']]){
+  palaceHall(118,nz,24,10,5.2,4.2,{doubleEave:false,gable:true,plaque:true,name:nName,roofColor:GREEN_TILE,trimColor:GOLD_DEEP});
   add(118,2.0,nz+7.5,28,4.0,.9,RED_WALL);tile(118,4.15,nz+7.5,28.5,.35,1.4,GREEN_TILE);
  }
 
- imperialGate(-110,136,24,5.4,6.4,5.0,3.8,{doubleEave:false,gateHeight:4.2});
- palaceHall(-110,114,28,13,6.2,5.6,{doubleEave:false,gable:true,plaque:true,roofColor:GOLD});
- palaceHall(-110,82,24,11,5.6,4.6,{doubleEave:false,gable:true,plaque:false,roofColor:GOLD});
+ imperialGate(-110,136,24,5.4,6.4,5.0,3.8,{doubleEave:false,gateHeight:4.2,name:'武英门'});
+ palaceHall(-110,114,28,13,6.2,5.6,{doubleEave:false,gable:true,plaque:true,name:'武英殿',roofColor:GOLD});
+ palaceHall(-110,82,24,11,5.6,4.6,{doubleEave:false,gable:true,plaque:true,name:'敬思殿',roofColor:GOLD});
  for(const [cx,cz] of [[-94,100],[-126,100],[-94,64],[-126,64],[94,126],[126,126]])cypress(cx,cz,1.1);
 
  // =========================================================================
  // 10. 乾清门 (GATE OF HEAVENLY PURITY, z = -56) & 军机处
  // =========================================================================
- imperialGate(0,-56,30,6.4,7.4,5.4,4.8,{doubleEave:false,gateHeight:4.4,heroDetail:true});
+ imperialGate(0,-56,30,6.4,7.4,5.4,4.8,{doubleEave:false,gateHeight:4.4,heroDetail:true,name:'乾清门'});
  bronzeLion(8.2,-50.2,1);bronzeLion(-8.2,-50.2,1);
  for(const sgn of [-1,1]){
   wall(sgn*22.5,2.8,-56,15,5.6,2.0,RED_WALL);tile(sgn*22.5,5.8,-56,15.6,.42,2.6,GOLD);
-  imperialGate(sgn*36,-56,12,4.8,5.4,4.6,3.4,{doubleEave:false,gateHeight:4.0});
+  imperialGate(sgn*36,-56,12,4.8,5.4,4.6,3.4,{doubleEave:false,gateHeight:4.0,name:sgn===1?'景运门':'隆宗门'});
   wall(sgn*68,2.8,-56,52,5.6,2.0,RED_WALL);tile(sgn*68,5.8,-56,52.6,.42,2.6,GOLD);
  }
- palaceHall(-24,-63,11,5.2,3.8,2.8,{doubleEave:false,gable:false,plaque:false,roofColor:GOLD_DEEP});
+ palaceHall(-24,-63,11,5.2,3.8,2.8,{doubleEave:false,gable:false,plaque:true,name:'军机处',roofColor:GOLD_DEEP});
 
  // =========================================================================
  // 11. 内廷后三宫 (THREE REAR PALACES: 乾清宫, 交泰殿, 坤宁宫)
@@ -1063,35 +1193,35 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   for(const sgn of [-1,1])marbleBalustrade(sgn*tw/2,zN,sgn*tw/2,zS,ty,true,sgn);
  }
 
- palaceHall(0,-82,36,16,7.6,8.8,{baseY:1.8,doubleEave:true,gable:false,plaque:true,beasts:8,throne:true,heroDetail:true});
+ palaceHall(0,-82,36,16,7.6,8.8,{baseY:1.8,doubleEave:true,gable:false,plaque:true,name:'乾清宫',beasts:8,throne:true,heroDetail:true});
  bronzeCrane(8.5,-73.2,1.8);bronzeCrane(-8.5,-73.2,1.8);
  incenseTripod(13.2,-73.4,1.8);incenseTripod(-13.2,-73.4,1.8);
  bronzeVat(17.6,-73.5,1.8);bronzeVat(-17.6,-73.5,1.8);
 
- palaceHall(0,-108,15,15,5.4,6.2,{baseY:1.8,doubleEave:false,square:true,plaque:false,heroDetail:true});
- palaceHall(0,-132,33,14,7.0,8.0,{baseY:1.8,doubleEave:true,gable:false,plaque:true,beasts:8,heroDetail:true});
- imperialGate(0,-148,22,4.8,6.8,4.8,3.6,{doubleEave:false,gateHeight:4.2});
+ palaceHall(0,-108,15,15,5.4,6.2,{baseY:1.8,doubleEave:false,square:true,plaque:true,name:'交泰殿',heroDetail:true});
+ palaceHall(0,-132,33,14,7.0,8.0,{baseY:1.8,doubleEave:true,gable:false,plaque:true,name:'坤宁宫',beasts:8,heroDetail:true});
+ imperialGate(0,-148,22,4.8,6.8,4.8,3.6,{doubleEave:false,gateHeight:4.2,name:'坤宁门'});
 
  // =========================================================================
  // 12. 养心殿 & 东西六宫 (ALL 12 INNER COURT PALACES + HALL OF MENTAL CULTIVATION)
  // =========================================================================
- palaceHall(-46,-82,18,9.5,5.6,4.8,{doubleEave:false,gable:true,plaque:true});
- palaceHall(-46,-93,15,7.5,4.8,4.0,{doubleEave:false,gable:false,plaque:false});
+ palaceHall(-46,-82,18,9.5,5.6,4.8,{doubleEave:false,gable:true,plaque:true,name:'养心殿'});
+ palaceHall(-46,-93,15,7.5,4.8,4.0,{doubleEave:false,gable:false,plaque:true,name:'养心后殿'});
 
- for(const [px,pz,isYanxi] of [[56,-76,false],[56,-104,false],[56,-132,false],[88,-76,true],[88,-104,false],[88,-132,false]]){
+ for(const [px,pz,isYanxi,pName] of [[56,-76,false,'景仁宫'],[56,-104,false,'承乾宫'],[56,-132,false,'钟粹宫'],[88,-76,true,'延禧宫'],[88,-104,false,'永和宫'],[88,-132,false,'景阳宫']]){
   if(isYanxi){
    raisedPond(px,pz,16,11);
-   palaceHall(px,pz,12,8.5,5.4,3.2,{baseY:.24,doubleEave:false,gable:false,plaque:false,roofColor:MARBLE_MID,trimColor:BLUE});
+   palaceHall(px,pz,12,8.5,5.4,3.2,{baseY:.24,doubleEave:false,gable:false,plaque:true,name:pName,roofColor:MARBLE_MID,trimColor:BLUE});
   }else{
-   palaceHall(px,pz,18,8.5,5.0,4.2,{doubleEave:false,gable:true,plaque:true});
+   palaceHall(px,pz,18,8.5,5.0,4.2,{doubleEave:false,gable:true,plaque:true,name:pName});
   }
   for(const sgn of [-1,1]){
    add(px+sgn*7.2,2.0,pz+7.6,7.5,4.0,.8,RED_WALL);
    tile(px+sgn*7.2,4.15,pz+7.6,8.0,.35,1.2,GOLD);
   }
  }
- for(const [px,pz] of [[-72,-76],[-72,-104],[-72,-132],[-96,-76],[-96,-104],[-96,-132]]){
-  palaceHall(px,pz,16,8.2,5.0,4.0,{doubleEave:false,gable:true,plaque:true});
+ for(const [px,pz,pName] of [[-72,-76,'永寿宫'],[-72,-104,'翊坤宫'],[-72,-132,'储秀宫'],[-96,-76,'太极殿'],[-96,-104,'长春宫'],[-96,-132,'咸福宫']]){
+  palaceHall(px,pz,16,8.2,5.0,4.0,{doubleEave:false,gable:true,plaque:true,name:pName});
   for(const sgn of [-1,1]){
    add(px+sgn*6.5,2.0,pz+7.4,6.4,4.0,.8,RED_WALL);
    tile(px+sgn*6.5,4.15,pz+7.4,6.8,.35,1.2,GOLD);
@@ -1105,6 +1235,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  mbl(128,.65,-42,25.6,1.3,2.0,MARBLE_MID);
  addD(128,.65,-42,25.7,.45,2.06,MARBLE_DARK);
  detailedRoof(128,5.1,-42,26.4,2.8,1.9,{color:GOLD,doubleEave:false,gable:true,beasts:4});
+ mountPlaque('九龙壁',128,4.35,-41.15,3.2,1.15,{facing:'south',style:'red'});
  tile(128,3.15,-41.32,23.2,3.1,.22,'#195e92');
  tile(128,1.58,-41.22,23.2,.72,.30,TEAL);
  for(let wv=0;wv<18;wv++)tileD(117+wv*1.3,1.88+Math.sin(wv)*.12,-41.10,.82,.34,.22,'#2ba198');
@@ -1120,26 +1251,26 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   lit(dx-.65,3.52,-40.96,.24,.24,.24,'#ffef8a');
  }
 
- imperialGate(128,-56,24,5.4,6.8,5.2,4.0,{doubleEave:false,gateHeight:4.2});
- palaceHall(128,-82,30,14,7.4,7.8,{doubleEave:true,gable:false,plaque:true,beasts:8,heroDetail:true});
- palaceHall(128,-110,26,12,6.4,6.2,{doubleEave:true,gable:true,plaque:true});
- palaceHall(138,-140,14,14,12.5,5.4,{doubleEave:true,gable:true,plaque:true,twoStory:true,roofColor:GOLD});
- palaceHall(118,-160,10,10,4.8,4.6,{doubleEave:false,square:true,plaque:false,roofColor:GREEN_TILE});
+ imperialGate(128,-56,24,5.4,6.8,5.2,4.0,{doubleEave:false,gateHeight:4.2,name:'皇极门'});
+ palaceHall(128,-82,30,14,7.4,7.8,{doubleEave:true,gable:false,plaque:true,name:'皇极殿',beasts:8,heroDetail:true});
+ palaceHall(128,-110,26,12,6.4,6.2,{doubleEave:true,gable:true,plaque:true,name:'宁寿宫'});
+ palaceHall(138,-140,14,14,12.5,5.4,{doubleEave:true,gable:true,plaque:true,name:'畅音阁',twoStory:true,roofColor:GOLD});
+ palaceHall(118,-160,10,10,4.8,4.6,{doubleEave:false,square:true,plaque:true,name:'符望阁',roofColor:GREEN_TILE});
  for(const [cx,cz] of [[112,-146],[124,-146],[112,-172],[126,-172],[136,-162]])cypress(cx,cz,1.1);
 
  // =========================================================================
  // 14. 外西路 · 慈宁宫 & 寿康宫 & 慈宁花园
  // =========================================================================
- imperialGate(-128,-56,24,5.4,6.8,5.2,4.0,{doubleEave:false,gateHeight:4.2});
- palaceHall(-128,-84,30,14,7.2,7.4,{doubleEave:true,gable:true,plaque:true,beasts:7});
- palaceHall(-132,-116,24,12,6.0,5.6,{doubleEave:false,gable:true,plaque:true});
- palaceHall(-128,-152,18,10,5.4,4.8,{doubleEave:false,gable:true,plaque:true});
+ imperialGate(-128,-56,24,5.4,6.8,5.2,4.0,{doubleEave:false,gateHeight:4.2,name:'慈宁门'});
+ palaceHall(-128,-84,30,14,7.2,7.4,{doubleEave:true,gable:true,plaque:true,name:'慈宁宫',beasts:7});
+ palaceHall(-132,-116,24,12,6.0,5.6,{doubleEave:false,gable:true,plaque:true,name:'寿康宫'});
+ palaceHall(-128,-152,18,10,5.4,4.8,{doubleEave:false,gable:true,plaque:true,name:'英华殿'});
  for(const [cx,cz] of [[-114,-138],[-142,-138],[-114,-166],[-142,-166],[-128,-170]])cypress(cx,cz,1.15);
 
  // =========================================================================
  // 15. 御花园 (IMPERIAL GARDEN: 钦安殿, 万春亭, 千秋亭, 堆秀山御景亭, 浮碧亭/澄瑞亭)
  // =========================================================================
- palaceHall(0,-168,15,11,5.6,5.0,{doubleEave:false,gable:true,plaque:true,heroDetail:true});
+ palaceHall(0,-168,15,11,5.6,5.0,{doubleEave:false,gable:true,plaque:true,name:'钦安殿',heroDetail:true});
  for(const sgn of [-1,1]){
   const px=sgn*24,pz=-166;
   platform(px,pz,9.0,9.0,.5,MARBLE);
@@ -1150,16 +1281,18 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
    add(px+ax,2.9,pz+az,.52,4.5,.52,PILLAR);
   }
   detailedPyramidalRoof(px,5.2,pz,10.8,5.8,{color:GOLD,trimColor:TEAL,doubleEave:true});
+  mountPlaque(sgn===1?'万春亭':'千秋亭',px,4.55,pz+3.55,2.8,1.0,{facing:'south',style:'red'});
   const fx=sgn*24,fz=-155;
   raisedPond(fx,fz,8.5,5.5);
   for(const ax of [-2.0,2.0])for(const az of [-1.8,1.8])add(fx+ax,2.3,fz+az,.38,3.6,.38,PILLAR);
   detailedPyramidalRoof(fx,4.2,fz,6.2,3.0,{color:GREEN_TILE,trimColor:GOLD_BRIGHT});
+  mountPlaque(sgn===1?'浮碧亭':'澄瑞亭',fx,3.65,fz+2.05,2.4,.9,{facing:'south',style:'red'});
  }
  wall(42,3.2,-176,12,6.4,10,ROCK);
  add(42,6.8,-176,9.5,2.2,8.0,ROCK2);
  add(36,2.2,-173,5.5,4.4,5.5,ROCK2);
  add(48,2.5,-178,5.0,5.0,5.5,ROCK);
- palaceHall(42,-176,6.8,6.8,3.6,3.6,{baseY:7.8,doubleEave:false,square:true,plaque:false,solid:false,roofColor:TEAL,trimColor:GOLD_BRIGHT});
+ palaceHall(42,-176,6.8,6.8,3.6,3.6,{baseY:7.8,doubleEave:false,square:true,plaque:true,name:'御景亭',plaqueStyle:'red',solid:false,roofColor:TEAL,trimColor:GOLD_BRIGHT});
 
  for(const [cx,cz,sc] of [[-12,-158,1.25],[12,-158,1.25],[-38,-160,1.3],[38,-160,1.25],[-38,-174,1.35],[-16,-176,1.15],[16,-176,1.15],[-50,-166,1.2],[54,-166,1.2],[-18,170,1.15],[18,170,1.15]]){
   cypress(cx,cz,sc);
@@ -1206,9 +1339,7 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
  for(const a of [-7,7])wall(tx,top+.6,tz+a,10,1.2,.4,MARBLE);
  for(const a of [-4.4,4.4])for(const b of [-6.2,6.2])wall(tx+a,top+2.2,tz+b,.55,4.4,.55,PILLAR);
  detailedRoof(tx,top+4.6,tz,32,16.5,7.6,{color:GOLD,doubleEave:true,gable:true,beasts:8,heroDetail:true});
- addD(tx,6.0,tz+7.45,5.0,1.55,.28,GOLD_BRIGHT);
- addD(tx,6.0,tz+7.58,4.2,1.10,.16,BLUE);
- for(const ox of [-1.2,0,1.2])lit(tx+ox,6.0,tz+7.65,.62,.52,.08,GOLD_BRIGHT);
+ mountPlaque('神武门',tx,6.0,tz+7.45,5.0,1.55,{facing:'south'});
 
  const towerLight=crystalModel(tx,tz,s.crystal);
  towerLight.position.y=top+1.35;towerLight.scale.setScalar(.85);
@@ -1236,9 +1367,10 @@ export function buildForbiddenCity(T,world,physics,occluders,geo,material,box,wa
   const w=175-i*21,d=64-i*7;
   add(0,3.2+i*4.4,-282,w,5.0,d,i<4?'#44634c':'#547555');
  }
- for(const [jx,jy,jc,js] of [[0,32.5,GOLD,10.5],[-36,24.5,TEAL,7.8],[36,24.5,TEAL,7.8],[-68,16.5,GREEN_TILE,6.8],[68,16.5,GREEN_TILE,6.8]]){
+ for(const [jx,jy,jc,js,jName] of [[0,32.5,GOLD,10.5,'景山·万春亭'],[-36,24.5,TEAL,7.8,'观妙亭'],[36,24.5,TEAL,7.8,'辑芳亭'],[-68,16.5,GREEN_TILE,6.8,'周赏亭'],[68,16.5,GREEN_TILE,6.8,'富览亭']]){
   add(jx,jy+1.8,-282,js*.7,3.6,js*.7,RED);
   detailedPyramidalRoof(jx,jy+3.7,-282,js,js*.55,{color:jc});
+  mountPlaque(jName,jx,jy+2.5,-282+js*.36,4.2,1.4,{facing:'south',style:'red'});
  }
 
  // =========================================================================
