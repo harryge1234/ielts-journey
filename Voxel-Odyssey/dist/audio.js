@@ -4,11 +4,12 @@ import {VoiceDirector} from './voice.js';
 import {ChamberInstruments} from './instruments.js';
 export class AdventureAudio {
  constructor(){this.ctx=null;this.enabled=true;this.voiceEnabled=true;this.running=false;this.level=0;this.step=0;this.timer=null;this.spoken='';this.speaking=false;this.combat=false;this.mood={danger:false,progress:0,summit:false};this.energy=.2;this.musicVolume=.85;this.effectsVolume=.9;this.voiceVolume=1;this.nodes=new Set();this.voice=new VoiceDirector({onState:state=>{this.speaking=state.active;this.applyVolumes();this.onVoiceState?.(state);}});try{const v=JSON.parse(localStorage.getItem('voxel-audio')||'null');if(v)for(const k of ['musicVolume','effectsVolume','voiceVolume'])if(Number.isFinite(v[k]))this[k]=Math.max(0,Math.min(1,v[k]));}catch{}}
- async unlock(){if(!this.enabled)return;const C=globalThis.AudioContext||globalThis.webkitAudioContext;if(!C)return;try{if(!this.ctx){this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=.9;this.music=this.ctx.createGain();this.effects=this.ctx.createGain();this.chamber=new ChamberInstruments(this.ctx,this.music,this.nodes);const compressor=this.ctx.createDynamicsCompressor();Object.assign(compressor.threshold,{value:-12});compressor.knee.value=16;compressor.ratio.value=4;compressor.attack.value=.005;compressor.release.value=.2;const filter=this.ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=5800;this.music.connect(filter);filter.connect(this.master);const reverb=this.ctx.createConvolver(),space=this.ctx.createGain(),sr=this.ctx.sampleRate,impulse=this.ctx.createBuffer(2,Math.floor(sr*2.4),sr);let roomSeed=724;for(let ch=0;ch<2;ch++){const pcm=impulse.getChannelData(ch);for(let i=0;i<pcm.length;i++){roomSeed=(roomSeed*1664525+1013904223)>>>0;const seconds=i/sr;pcm[i]=(roomSeed/4294967296*2-1)*Math.exp(-seconds*3.4)*(seconds<.025?seconds/.025:1)*.32;}}reverb.buffer=impulse;space.gain.value=.22;filter.connect(reverb);reverb.connect(space);space.connect(this.master);const delay=this.ctx.createDelay(1),feedback=this.ctx.createGain(),wet=this.ctx.createGain();delay.delayTime.value=.27;feedback.gain.value=.22;wet.gain.value=.07;filter.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);wet.connect(this.master);this.effects.connect(this.master);this.master.connect(compressor);compressor.connect(this.ctx.destination);this.noise=this.ctx.createBuffer(1,this.ctx.sampleRate,this.ctx.sampleRate);const data=this.noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;this.applyVolumes();}if(this.songs?.some(s=>!s.playing)&&this.running)this.syncSongs();else this.prepareSongs();await this.ctx.resume();if(this.running&&!this.timer)this.run(true);}catch{}}
+ async unlock(){if(!this.enabled)return;const C=globalThis.AudioContext||globalThis.webkitAudioContext;if(!C)return;try{if(!this.ctx){this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=.9;this.music=this.ctx.createGain();this.effects=this.ctx.createGain();this.chamber=new ChamberInstruments(this.ctx,this.music,this.nodes);const compressor=this.ctx.createDynamicsCompressor();Object.assign(compressor.threshold,{value:-12});compressor.knee.value=16;compressor.ratio.value=4;compressor.attack.value=.005;compressor.release.value=.2;const filter=this.ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=5800;this.music.connect(filter);filter.connect(this.master);const reverb=this.ctx.createConvolver(),space=this.ctx.createGain(),sr=this.ctx.sampleRate,impulse=this.ctx.createBuffer(2,Math.floor(sr*2.4),sr);let roomSeed=724;for(let ch=0;ch<2;ch++){const pcm=impulse.getChannelData(ch);for(let i=0;i<pcm.length;i++){roomSeed=(roomSeed*1664525+1013904223)>>>0;const seconds=i/sr;pcm[i]=(roomSeed/4294967296*2-1)*Math.exp(-seconds*3.4)*(seconds<.025?seconds/.025:1)*.32;}}reverb.buffer=impulse;space.gain.value=.22;filter.connect(reverb);reverb.connect(space);space.connect(this.master);const delay=this.ctx.createDelay(1),feedback=this.ctx.createGain(),wet=this.ctx.createGain();delay.delayTime.value=.27;feedback.gain.value=.22;wet.gain.value=.07;filter.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);wet.connect(this.master);this.effects.connect(this.master);this.master.connect(compressor);compressor.connect(this.ctx.destination);this.noise=this.ctx.createBuffer(1,this.ctx.sampleRate,this.ctx.sampleRate);const data=this.noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;this.applyVolumes();}if(this.songs?.some(s=>s.active&&!s.playing)&&this.running)this.syncSongs();else this.prepareSongs();await this.ctx.resume();if(this.running&&!this.timer)this.run(true);}catch{}}
  prepareSongs(){
-  if(this.songs || this.level>=LEVELS.length || typeof Audio==='undefined')return;
-  this.songs=['Where_the_Map_Ends','Against_the_Rising_Tide'].map(file=>{
+  if(this.songs || typeof Audio==='undefined')return;
+  this.songs=['Where_the_Map_Ends','Against_the_Rising_Tide','Gate_of_the_Celestial_Peak'].map(file=>{
    const media=new Audio(new URL('./'+file+'.mp3',import.meta.url).href);
+   media.preload='none';
    media.loop=true;
    const gain=this.ctx.createGain();
    gain.gain.value=0;
@@ -20,9 +21,10 @@ export class AdventureAudio {
  }
  syncSongs(){
   if(!this.songs)return;
-  const active=this.running&&this.enabled&&this.level<LEVELS.length;
+  const active=this.running&&this.enabled;
   for(const song of this.songs){
-   if(!active){song.media.pause();song.playing=false;continue;}
+   song.active=active && (song===this.songs[2])===(this.level===LEVELS.length);
+   if(!song.active){song.media.pause();song.playing=false;continue;}
    if(song.playing||song.media.error)continue;
    song.playing=true;
    song.media.play().catch(()=>{song.playing=false;});
@@ -33,9 +35,9 @@ export class AdventureAudio {
   if(!this.songs)return false;
   const t=this.ctx.currentTime;
   if(this.combat)this.battleUntil=t+1.6;
-  const ready=s=>!s.media.paused&&!s.media.error&&s.media.readyState>=2;
-  const preferred=this.songs[Number(t<this.battleUntil)];
-  const current=this.running&&this.enabled&&this.level<LEVELS.length?
+  const ready=s=>s.active&&!s.media.paused&&!s.media.error&&s.media.readyState>=2;
+  const preferred=this.songs[this.level===LEVELS.length ? 2 : Number(t<this.battleUntil)];
+  const current=this.running&&this.enabled?
    (ready(preferred)?preferred:this.songs.find(ready)):null;
   for(const song of this.songs){
    const volume=song===current ? .42*this.musicVolume*(this.speaking?.19:this.conversation?.46:1) : 0;
@@ -48,7 +50,7 @@ export class AdventureAudio {
   this.currentSong=current;
   const label=globalThis.document?.getElementById('trackName');
   const title='♪ '+(current?.title||TRACKS[this.level].name);
-  if(label&&this.running&&this.level<LEVELS.length&&label.textContent!==title)label.textContent=title;
+  if(label&&this.running&&label.textContent!==title)label.textContent=title;
   return !!current;
  }
  applyVolumes(){this.mixSongs();if(this.music)this.music.gain.setTargetAtTime(this.running?this.musicVolume*(this.speaking?.19:this.conversation?.46:1):0,this.ctx.currentTime,this.speaking?.035:.38);if(this.effects)this.effects.gain.setTargetAtTime(this.effectsVolume*(this.speaking?.44:1),this.ctx.currentTime,this.speaking?.035:.21);}
